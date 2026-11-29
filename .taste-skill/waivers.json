@@ -1,0 +1,77 @@
+[
+  {
+    "check": "sample-label",
+    "target": "p#mSub",
+    "reason": "PRODUCT.md requires invented demo data to be labelled as such; it only appears when the owner turns the demo on"
+  },
+  {
+    "check": "no-visual",
+    "target": "section#trends",
+    "reason": "an app screen, not a feature section: its visual is the systems timeline built in HTML"
+  },
+  {
+    "check": "cta",
+    "target": "section#trends",
+    "reason": "an operating console, not a landing hero: every case, job and lane is its own action"
+  },
+  {
+    "check": "copy-headline",
+    "target": "h1#mTitle",
+    "reason": "the h1 is the live status of the owner's truck, not a marketing headline naming a category"
+  },
+  {
+    "check": "hero-screen",
+    "target": "div.shell",
+    "reason": "app layout: the summary, timeline and lists are one working screen, not a one-screen marketing hero"
+  },
+  {
+    "check": "one-heading",
+    "target": "Open cases",
+    "reason": "app layout with titled lists under one status heading, not marketing sections of one screen each"
+  },
+  {
+    "check": "fold-cut",
+    "target": "Open cases",
+    "reason": "app content flows; the one-screen section rhythm of a marketing page does not apply"
+  },
+  {
+    "check": "off-grid",
+    "target": "button.win2",
+    "reason": "timeline marks sit at their dates on purpose; snapping them to a grid would misstate when things happen"
+  },
+  {
+    "check": "container-edges",
+    "target": "div.shell",
+    "reason": "an app shell (header, two screens, a sheet), not the marketing skeleton of header.nav, sections and footer.closing"
+  },
+  {
+    "check": "container-edges",
+    "target": "section#trends",
+    "reason": "the Diagnostics screen is one working view, not a run of one-screen marketing sections"
+  },
+  {
+    "check": "container-edges",
+    "target": "Oct",
+    "reason": "month labels sit at their dates on the timeline axis, not on the container's left line"
+  },
+  {
+    "check": "section-height",
+    "target": "section#trends",
+    "reason": "app content height follows the owner's data, not a one-or-two-screen marketing rhythm"
+  },
+  {
+    "check": "off-grid",
+    "target": "May",
+    "reason": "month labels sit at their dates on the timeline axis by design"
+  },
+  {
+    "check": "off-grid",
+    "target": "span.sched",
+    "reason": "scheduled service sits at its due date on the timeline by design"
+  },
+  {
+    "check": "off-grid",
+    "target": "span.win2",
+    "reason": "on a phone the repair window bars are inert spans at their dates; snapping them would misstate timing"
+  }
+]

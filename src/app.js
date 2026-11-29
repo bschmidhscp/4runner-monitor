@@ -278,7 +278,9 @@ function showTab(name) {
     $('tabDrive').classList.toggle('on', name === 'drive'); $('tabTrends').classList.toggle('on', name === 'trends');
     if (name === 'trends') { trends.refresh(); $('trends').classList.add('enter'); setTimeout(() => $('trends').classList.remove('enter'), 1600); }
   };
-  if (document.startViewTransition && !REDUCE) document.startViewTransition(swap); else swap();
+  if (!document.startViewTransition || REDUCE || document.visibilityState !== 'visible') return swap();
+  const vt = document.startViewTransition(swap);
+  vt.ready.catch(() => {}); vt.finished.catch(() => {}); // an aborted transition (tab hidden mid-swap) is harmless; the swap still ran
 }
 $('tabDrive').onclick = () => showTab('drive'); $('tabTrends').onclick = () => showTab('trends');
 
@@ -313,9 +315,10 @@ function demoService() {
   $('boot').remove(); $('idle').classList.remove('hidden');
   store = await openStore();
   trends = initTrends({ store, loadCfg, demoTrips: () => demoTrips, demoSamples, toggleDemo, service: currentService, addService });
-  if (DEMO && q.has('history')) fakeHistory();
+  if (q.has('history')) fakeHistory(); // invented trips, labelled as demo data wherever they show
   for (const id of await store.orphanTripIds()) await closeTrip(store, id, []); // tab died mid-drive: summarize what was saved
   uploadNow(); showService(); syncService().then(showService);
   if (!navigator.bluetooth && !DEMO) { showTab('trends'); $('connect').classList.add('hidden'); } // desktop: analysis first
+  if (q.get('view') === 'diagnostics') showTab('trends'); // deep link: bookmark Diagnostics on the Mac
   if (DEMO) demoDrive();
 })();

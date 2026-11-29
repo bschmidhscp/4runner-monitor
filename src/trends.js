@@ -64,9 +64,10 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
       : an.ready ? `Across ${an.n} trips and your service record, nothing points to a problem.` : `${trips.length} of 10 trips toward a driving baseline. ${entries().length ? 'Service record loaded.' : 'Add your service record to track maintenance.'}`) + (note ? ` ${note}` : '');
     $('mMeta').innerHTML = [odo ? `Odometer about ${odo.miles.toLocaleString('en-US')} mi` : null, trips.length ? `${trips.length} trips analyzed` : null, entries().length ? `${entries().length} service records` : null].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('');
     $('tl').innerHTML = systemsTimeline();
+    $('demoData').textContent = demo ? 'Hide demo data' : 'Show demo data';
     $('cases').innerHTML = cases.length ? cases.map(caseRow).join('')
       : `<p class="note">${an.ready || entries().length ? 'No open cases. When the data or the record points to a problem, it shows here with the likely repair and how soon.' : 'Cases appear from your service record right away, and from the driving data after 10 trips.'}</p>${trips.length ? '' : '<button class="btn link" data-act="demo">Show demo data</button>'}`;
-    $('plan').innerHTML = plan.length ? plan.map((v) => `<div class="visit"><h3>${esc(v.title)}</h3><p>${esc([v.sub, v.id === 'next' && v.weeks != null ? `in about ${Math.round(v.weeks)} weeks` : null].filter(Boolean).join(', '))}</p><ul class="jobs">${v.jobs.map((j) => `<li><button data-go="${esc(goOf(j.ref))}">${j.severity === 'action' || j.severity === 'watch' ? `<span class="dot" data-sev="${j.severity}"></span>` : ''}${esc(j.label)}${j.meta ? `<small>${esc(j.meta)}</small>` : ''}</button></li>`).join('')}</ul></div>`).join('')
+    $('plan').innerHTML = plan.length ? plan.map((v) => `<div class="visit"><h3>${esc(v.title)}</h3><p>${esc([v.sub, v.id === 'next' && v.weeks != null ? `in about ${Math.round(v.weeks)} weeks` : null].filter(Boolean).join(', '))}</p><ul class="jobs">${v.jobs.map((j) => `<li><button data-go="${esc(goOf(j.ref))}"><span class="pd"${j.severity === 'action' || j.severity === 'watch' ? ` data-sev="${j.severity}"` : ''}></span>${esc(j.label)}${j.meta ? `<small>${esc(j.meta)}</small>` : ''}</button></li>`).join('')}</ul></div>`).join('')
       : '<p class="note">Nothing scheduled yet. Add a service record with an odometer reading to plan visits.</p>';
   }
 
@@ -78,6 +79,8 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
   const PAST = 12, FUT = 26, WEEK = 7 * 864e5;
   const AXMAP = { trans: ['Transmission'], cooling: ['Coolant peak', 'Warm-up'], electrical: ['Battery', 'Charging'], fuel: ['Fuel trim', 'Economy'], engine: ['Idle'], chassis: [] };
   function systemsTimeline() {
+    // A thumb cannot pick one 2px trip tick, so on a phone each lane is one target that opens its subsystem; on a desktop every mark is clickable.
+    const fine = innerWidth > 700, B = fine ? 'button' : 'span', GO = fine ? 'data-go' : 'data-at';
     const now = Date.now(), t0 = now - PAST * WEEK, span = (PAST + FUT) * WEEK, pct = (t) => ((t - t0) / span) * 100, xs = (t) => `${pct(t).toFixed(2)}%`, nowX = xs(now);
     const ticks = []; const m = new Date(t0); m.setDate(1); m.setHours(12, 0, 0, 0); m.setMonth(m.getMonth() + 1);
     for (; m.getTime() < now + FUT * WEEK; m.setMonth(m.getMonth() + 1)) if (Math.abs(m.getTime() - now) > 1.6 * WEEK) ticks.push(m.getTime());
@@ -88,19 +91,19 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
       const marks = pastTrips.map((t) => {
         const k = idx.get(t.id), z = k == null ? null : Math.max(...axes.map((a) => sig.values[k][a] ?? -9));
         const sev = z > 4 ? 'action' : z > 2.5 ? 'watch' : '';
-        return `<button class="mk"${sev ? ` data-sev="${sev}"` : ''} style="left:${xs(Date.parse(t.id))}" data-go="trip:${esc(t.id)}" title="${esc(day(t.id))}${z != null ? `, ${z >= 0 ? '+' : ''}${z.toFixed(1)}σ from normal` : ''}"><i></i></button>`;
+        return `<${B} class="mk"${sev ? ` data-sev="${sev}"` : ''} style="left:${xs(Date.parse(t.id))}" ${GO}="trip:${esc(t.id)}" title="${esc(day(t.id))}${z != null ? `, ${z >= 0 ? '+' : ''}${z.toFixed(1)}σ from normal` : ''}"><i></i></${B}>`;
       }).join('');
-      const hist = entries().filter((e) => e.items?.some((k) => s.kinds.includes(k)) && Date.parse(e.date) >= t0).map((e) => `<button class="mk svc" style="left:${xs(Date.parse(e.date + 'T12:00:00Z'))}" data-go="service:${esc(e.items.find((k) => s.kinds.includes(k)))}" title="${esc(e.title)}, ${esc(fmtDay(e.date))}"><i></i></button>`).join('');
+      const hist = entries().filter((e) => e.items?.some((k) => s.kinds.includes(k)) && Date.parse(e.date) >= t0).map((e) => `<${B} class="mk svc" style="left:${xs(Date.parse(e.date + 'T12:00:00Z'))}" ${GO}="service:${esc(e.items.find((k) => s.kinds.includes(k)))}" title="${esc(e.title)}, ${esc(fmtDay(e.date))}"><i></i></${B}>`).join('');
       const mine = cases.filter((c) => c.system === s.id), caseKinds = new Set(mine.map((c) => c.kind).filter(Boolean));
       const future = mine.map((c) => {
-        if (c.window[1] <= 0) return `<button class="od" data-sev="${c.severity}" style="left:${nowX}" data-go="case:${esc(c.id)}" title="${esc(c.title)}"></button><span class="wl" style="left:calc(${nowX} + 8px)">${esc(c.repair)}, now</span>`;
+        if (c.window[1] <= 0) return `<${B} class="od" data-sev="${c.severity}" style="left:${nowX}" ${GO}="case:${esc(c.id)}" title="${esc(c.title)}"></${B}><span class="wl" style="left:calc(${nowX} + 8px)">${esc(c.repair)}, now</span>`;
         const a = pct(now + Math.max(0, c.window[0]) * WEEK), b = pct(now + Math.min(FUT, c.window[1]) * WEEK);
-        return `<button class="win2" data-sev="${c.severity}" style="left:${a.toFixed(2)}%;width:${(b - a).toFixed(2)}%" data-go="case:${esc(c.id)}" title="${esc(c.title)}"></button><span class="wl" style="left:calc(${a.toFixed(2)}% + ${c.window[0] <= 0 ? 8 : 2}px)">${esc(c.repair)}</span>`;
+        return `<${B} class="win2" data-sev="${c.severity}" style="left:${a.toFixed(2)}%;width:${(b - a).toFixed(2)}%" ${GO}="case:${esc(c.id)}" title="${esc(c.title)}"></${B}><span class="wl" style="left:calc(${a.toFixed(2)}% + ${c.window[0] <= 0 ? 8 : 2}px)">${esc(c.repair)}</span>`;
       }).join('');
       const sched = maint.filter((x) => s.kinds.includes(x.kind) && (x.status === 'soon' || x.status === 'ok') && x.eta != null && x.eta <= FUT && !caseKinds.has(x.kind))
-        .map((x) => `<button class="sched" style="left:${xs(now + x.eta * WEEK)}" data-go="service:${x.kind}" title="${esc(x.label)}: ${esc(x.text)}"></button>`).join('');
+        .map((x) => `<${B} class="sched" style="left:${xs(now + x.eta * WEEK)}" ${GO}="service:${x.kind}" title="${esc(x.label)}: ${esc(x.text)}"></${B}>`).join('');
       const word = st.sev === 'nominal' ? 'Nominal' : STATUS[st.sev];
-      return `<div class="tl-row" style="--i:${i}"><button class="tl-name" data-go="sys:${s.id}"><b>${esc(s.label)}</b><small${st.sev === 'nominal' || st.sev === 'nodata' ? '' : ` data-sev="${st.sev}"`}>${word}</small></button><div class="tl-track"><i class="past" style="width:${nowX}"></i><i class="base"></i>${marks}${hist}${sched}${future}<i class="nowline" style="left:${nowX}"></i></div></div>`;
+      return `<div class="tl-row" style="--i:${i}"><button class="tl-name" data-go="sys:${s.id}"><b>${esc(s.label)}</b><small${st.sev === 'nominal' || st.sev === 'nodata' ? '' : ` data-sev="${st.sev}"`}>${word}</small></button><div class="tl-track"${fine ? '' : ` data-go="sys:${s.id}"`}><i class="past" style="width:${nowX}"></i><i class="base"></i>${marks}${hist}${sched}${future}<i class="nowline" style="left:${nowX}"></i></div></div>`;
     }).join('');
     return `<div class="tl-axis"><div></div><div class="ax">${ticks.map((t, i) => `<span${i % 2 || Math.abs(t - now) < 6 * WEEK ? ' class="alt"' : ''} style="left:${xs(t)}">${new Date(t).toLocaleDateString('en-US', { month: 'short' })}</span>`).join('')}<span class="now" style="left:${nowX}">Now</span></div></div>${rows}`;
   }

@@ -116,7 +116,7 @@ export function repairPlan(cases, maint, odo) {
   return [
     { id: 'now', title: 'Next visit', when: 'T−0', weeks: 0, sub: 'As soon as you can', jobs: visits.now },
     { id: 'next', title: mile ? `${mile.toLocaleString('en-US')}-mile service` : 'Next service', when: Number.isFinite(mileEta) ? wk(mileEta) : 'T−?', weeks: Number.isFinite(mileEta) ? mileEta : null, sub: mile && odo ? `At ${mi(mile)}, about ${mi(mile - odo.miles)} from now` : '', jobs: visits.next },
-    { id: 'later', title: 'Later', when: 'T−26+ WK', sub: 'By mileage', jobs: visits.later },
+    { id: 'later', title: 'Long-term service', when: 'T−26+ WK', sub: 'By mileage', jobs: visits.later },
   ].filter((v) => v.jobs.length);
 }
 
