@@ -41,5 +41,14 @@ export const ALERT_RULES = [
     message: (v) => `Check-engine: ${v}. Get codes read soon.` },
 ];
 
-// shortcut: filled in by Task 3; metric key, limit, direction ('up'|'down'|undefined = both), relative = fraction of baseline.
-export const DRIFT_RULES = [];
+// Drift = mean of last 10 trips vs mean of all earlier, needs 15+ trips. limit is points/units, or a fraction of baseline when relative.
+// dir: 'up' flags only increases, 'down' only drops, omitted flags both.
+const trimDrift = (metric, label) => ({ metric, label, limit: 4, hint: 'Fuel trim is creeping; check for vacuum leaks, dirty MAF or O2 sensors.' });
+export const DRIFT_RULES = [
+  trimDrift('idleTrimB1', 'Bank 1 idle fuel trim'), trimDrift('idleTrimB2', 'Bank 2 idle fuel trim'),
+  trimDrift('cruiseTrimB1', 'Bank 1 cruise fuel trim'), trimDrift('cruiseTrimB2', 'Bank 2 cruise fuel trim'),
+  { metric: 'avgAtfF', label: 'Average transmission fluid temp', limit: 10, hint: 'Running hotter or cooler than usual; check ATF level/condition and cooler.' },
+  { metric: 'keyOnVolts', label: 'Key-on battery voltage', limit: 0.2, dir: 'down', hint: 'Battery resting voltage sagging; test the battery.' },
+  { metric: 'peakCoolantF', label: 'Peak coolant temp', limit: 8, hint: 'Running hotter; check coolant level, water pump, thermostat.' },
+  { metric: 'warmupMin', label: 'Warm-up time', limit: 0.25, relative: true, dir: 'up', hint: 'Slower to warm up; thermostat may be stuck open.' },
+];
