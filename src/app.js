@@ -9,6 +9,20 @@ import { detectDrift } from './drift.js';
 import { liveInsights, tripDebrief, typicalOf } from './insights.js';
 import { initTrends } from './trends.js';
 
+const P = { temp: 'M14 14.76V3.5a2.5 2.5 0 0 0-5 0v11.26a4.5 4.5 0 1 0 5 0z', drop: 'M12 2.7s7 7.2 7 12a7 7 0 0 1-14 0c0-4.8 7-12 7-12z',
+  bolt: 'M13 2L3 14h9l-1 8 10-12h-9l1-8z', gauge: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM12 12l4-4', warn: 'M12 3L2 21h20L12 3zM12 10v5M12 18h.01' };
+const ICON = { atf: P.temp, coolant: P.temp, fuel: P.drop, power: P.bolt, mpg: P.gauge, idle: P.gauge, codes: P.warn };
+// Which reading to trace beside each finding
+// [reading, smallest vertical span] so ordinary noise is not blown up into drama
+const TRACE = { atf: [(s) => s.atfF, 30], coolant: [(s) => s.coolantF, 30], power: [(s) => s.volts, 2], fuel: [(s) => (s.stft1 == null || s.ltft1 == null ? null : s.stft1 + s.ltft1), 20], idle: [(s) => s.rpm, 400] };
+function spark(samples, [fn, span]) {
+  const v = samples.slice(-300).map(fn).filter((x) => x != null);
+  if (v.length < 10) return '';
+  const lo = Math.min(...v), hi = Math.max(...v), r = Math.max(hi - lo, span), mid = (hi + lo) / 2;
+  const d = v.map((x, i) => `${i ? 'L' : 'M'}${((i / (v.length - 1)) * 76).toFixed(1)} ${(15 - ((x - mid) / r) * 24).toFixed(1)}`).join('');
+  return `<svg class="spark" viewBox="0 0 76 30" aria-hidden="true"><path d="${d}"/></svg>`;
+}
+
 const $ = (id) => document.getElementById(id);
 const q = new URLSearchParams(location.search);
 const DEMO = q.has('demo') || q.has('faults');
@@ -31,6 +45,7 @@ async function history() {
 // ---- alerts: banner + chime ----
 let audio, chimeTimer = null;
 const chime = () => guard(() => {
+  if (q.has('mute')) return; // dev flag for silent demo testing
   audio ||= new AudioContext();
   const o = audio.createOscillator(), g = audio.createGain();
   o.connect(g); g.connect(audio.destination); o.frequency.value = 880; g.gain.value = 0.3;
@@ -56,11 +71,11 @@ const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) %
 function render(r) {
   const full = liveInsights(r.samples, r.typical), s = r.samples.at(-1);
   const ins = { ...full, items: full.level === 'good' ? full.items : full.items.slice(1) }; // the headline already states the top item
-  $('verdict').dataset.level = ins.level;
   $('vText').textContent = ins.text; $('vDetail').textContent = ins.detail;
   $('clock').textContent = mmss(s.t - r.samples[0].t); $('miles').textContent = `${r.miles.toFixed(1)} mi`;
-  $('insights').innerHTML = ins.items.map((i) => `<div class="ins" data-level="${i.level}"><h2></h2><p></p></div>`).join('');
-  $('insights').querySelectorAll('.ins').forEach((n, i) => { n.firstChild.textContent = ins.items[i].title; n.lastChild.textContent = ins.items[i].detail; });
+  document.body.dataset.level = ins.level;
+  $('insights').innerHTML = ins.items.map((i) => `<div class="row2" data-level="${i.level}"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[i.tag] ?? P.gauge}"/></svg></span><div><h3></h3><p></p></div>${TRACE[i.tag] ? spark(r.samples, TRACE[i.tag]) : '<span></span>'}</div>`).join('');
+  $('insights').querySelectorAll('.row2').forEach((n, i) => { n.querySelector('h3').textContent = ins.items[i].title; n.querySelector('p').textContent = ins.items[i].detail; });
 }
 
 function setIdle(on) {
@@ -71,8 +86,9 @@ function setIdle(on) {
 async function showDebrief() {
   if (!lastTrip) return;
   const hist = await history(), rep = tripDebrief(lastTrip, typicalOf(hist.filter((t) => t.id !== lastTrip.id)), detectDrift(hist));
-  $('idleTitle').textContent = `${rep.headline}: ${lastTrip.miles} mile trip`;
-  $('idleText').textContent = 'Trip saved. Plug in and start the truck for the next one.';
+  document.body.dataset.level = rep.ok ? 'good' : 'watch';
+  $('idleTitle').textContent = rep.ok ? 'That was a clean trip.' : 'Something to look at.';
+  $('idleText').textContent = `${lastTrip.miles} miles, saved. Start the truck for the next one.`;
   $('debrief').innerHTML = rep.lines.map((l) => `<li data-level="${l.level}"></li>`).join('');
   $('debrief').querySelectorAll('li').forEach((n, i) => { n.textContent = rep.lines[i].text; });
 }
@@ -185,6 +201,7 @@ function fakeHistory() {
 }
 
 (async () => {
+  $('boot').remove(); $('idle').classList.remove('hidden');
   store = await openStore();
   trends = initTrends({ store, loadCfg, demoTrips: () => demoTrips });
   if (DEMO && q.has('history')) fakeHistory();

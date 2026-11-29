@@ -46,8 +46,10 @@ export function liveInsights(samples, typical = null) {
   if (!s) return { level: 'info', text: 'Waiting for data from the truck.', items: [] };
   const last = (ms) => samples.filter((x) => x.t >= s.t - ms);
   const started = samples.find((x) => x.rpm > 400), runMin = started ? (s.t - started.t) / 60000 : 0;
-  const warm = s.coolantF >= 170, items = [], add = (level, title, detail) => items.push({ level, title, detail });
+  const warm = s.coolantF >= 170, items = []; let tag = '';
+  const add = (level, title, detail) => items.push({ level, title, detail, tag }); // tag tells the UI which icon and trace to draw
 
+  tag = 'atf';
   if (s.atfF != null) {
     const slope = slopePerMin(last(180000), 'atfF'), next = s.atfF < 220 ? 220 : 230, eta = warm && slope > 0.5 ? (next - s.atfF) / slope : Infinity; // warm-up heat-soak is expected, only project once warm
     if (s.atfF >= 230) add('alert', `Transmission fluid is too hot: ${f(s.atfF)} °F`, 'Ease off. Heat over 230 °F ages the fluid fast; pull over and let it cool if it keeps rising.');
@@ -57,6 +59,7 @@ export function liveInsights(samples, typical = null) {
     else add('good', `Transmission fluid ${f(s.atfF)} °F${warm ? ', steady' : ', still warming'}`, typical?.avgAtfF != null ? `Your usual trip averages ${f(typical.avgAtfF)} °F.` : 'No history yet to compare against.');
   }
 
+  tag = 'coolant';
   if (s.coolantF != null) {
     if (s.coolantF > 225) add('alert', `Engine is overheating: ${f(s.coolantF)} °F`, 'Ease off and pull over if it keeps climbing.');
     else if (s.coolantF > 215) add('watch', `Engine is running hot: ${f(s.coolantF)} °F`, 'Watch it; slow down or lighten the load.');
@@ -67,12 +70,14 @@ export function liveInsights(samples, typical = null) {
     }
   }
 
+  tag = 'fuel';
   const cl = last(120000).filter((x) => x.closedLoop && x.coolantF >= 170);
   if (cl.length >= 30) {
     const t = trimMeaning(mean(cl.map((x) => (x.stft1 ?? NaN) + (x.ltft1 ?? NaN)).filter((v) => !Number.isNaN(v))), mean(cl.map((x) => (x.stft2 ?? NaN) + (x.ltft2 ?? NaN)).filter((v) => !Number.isNaN(v))));
     if (t) add(t.level, t.title, t.detail);
   } else if (started && !warm) add('info', 'Fuel mixture check waits for warm-up', 'Trims mean nothing while the engine is cold and in open loop.');
 
+  tag = 'power';
   if (started && runMin > 1) {
     const v = mean(vals(last(60000), 'volts'));
     if (v != null) {
@@ -87,6 +92,7 @@ export function liveInsights(samples, typical = null) {
     else add('good', `Battery healthy at rest: ${f(s.volts, 1)} V`, 'Strong start.');
   }
 
+  tag = 'mpg';
   let miles = 0, gal = 0;
   for (let i = 1; i < samples.length; i++) if (samples[i - 1].maf != null) { const dh = (samples[i].t - samples[i - 1].t) / 3600000; miles += (samples[i - 1].mph ?? 0) * dh; gal += (samples[i - 1].maf * dh * 3600) / (14.7 * 2819); }
   if (miles >= 0.3 && gal > 0.005) {
@@ -94,12 +100,14 @@ export function liveInsights(samples, typical = null) {
     add('info', `Averaging ${f(miles / gal, 1)} mpg this trip`, `${v30 > 3 && g30 ? `Right now about ${f(v30 / g30)} mpg. ` : ''}${typical?.mpg != null ? `Your usual is ${f(typical.mpg, 1)}. ` : ''}Estimated from air flow.`);
   }
 
+  tag = 'idle';
   const idle = last(60000).filter((x) => x.mph === 0 && x.rpm > 400 && x.coolantF >= 170);
   if (idle.length >= 45 && typical?.warmIdleRpm != null) {
     const r = mean(vals(idle, 'rpm'));
     if (r - typical.warmIdleRpm >= 100) add('info', `Idling high: ${f(r)} rpm`, `${f(r - typical.warmIdleRpm)} rpm above usual. A vacuum leak or dirty throttle body are the common causes.`);
   }
 
+  tag = 'codes';
   if (s.dtcs?.length) for (const c of s.dtcs) add('watch', `Trouble code ${c} is stored`, DTC_HINTS[c] ?? 'Get it read with a scanner for details.');
   else if (s.mil) add('watch', 'Check-engine light is on', 'The code has not been read yet.');
   else if (s.dtcs) add('good', 'No trouble codes stored', 'Checked at connect and every 5 minutes.');
