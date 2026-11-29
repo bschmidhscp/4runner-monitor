@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { liveInsights, tripDebrief, trendInsights, trimMeaning, typicalOf } from '../src/insights.js';
+import { liveInsights, tripDebrief, trimMeaning, typicalOf } from '../src/insights.js';
 import { simulateDrive } from '../src/sim.js';
 import { summarizeTrip } from '../src/trip.js';
 
@@ -45,9 +45,3 @@ test('trip debrief: normal trip is ok, alert trip is not', () => {
   assert.equal(tripDebrief({ ...s, alerts: ['atf-alert'] }).ok, false);
 });
 test('typicalOf needs 3 trips', () => assert.equal(typicalOf([{}, {}]), null));
-test('trend insight reports a steady climb per month', () => {
-  const trips = Array.from({ length: 12 }, (_, i) => ({ id: new Date(Date.UTC(2026, 0, 1 + i * 7)).toISOString(), cruiseAtfDeltaF: 120 + i * 2 }));
-  const t = trendInsights(trips);
-  assert.equal(t.length, 1);
-  assert.match(t[0].text, /up about/);
-});

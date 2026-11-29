@@ -25,6 +25,9 @@ export function summarizeTrip(samples, alertsSeen) {
     peakCoolantF: max(nums(samples, 'coolantF')), peakAtfF: max(nums(samples, 'atfF')), avgAtfF: mean(nums(samples, 'atfF')),
     idleTrimB1: trim(1, idle), idleTrimB2: trim(2, idle), cruiseTrimB1: trim(1, cruise), cruiseTrimB2: trim(2, cruise),
     warmIdleRpm: mean(nums(samples, 'rpm', idle)), avgIatF: mean(nums(samples, 'iatF')),
+    // driving conditions, so trend analysis can tell weather and load from real change
+    startIatF: samples.find((s) => s.iatF != null)?.iatF ?? null, cruiseLoad: mean(nums(samples, 'load', cruise)), cruiseMph: mean(nums(samples, 'mph', cruise)),
+    avgMph: samples.length > 1 ? Math.round((miles / ((samples.at(-1).t - t0) / 3600000)) * 10) / 10 : null, stopFrac: Math.round((samples.filter((s) => s.mph === 0).length / samples.length) * 100) / 100,
     // highway-speed ATF minus outside air: comparable across seasons and trip types
     cruiseAtfDeltaF: mean(delta), mpg: gallons > 0.01 && mafMiles > 0.5 ? Math.round((mafMiles / gallons) * 10) / 10 : null,
     alerts: [...new Set(alertsSeen.map((a) => a.id))],

@@ -1,5 +1,5 @@
 // Turns raw readings into conclusions: what it means, what happens next, how it compares to this truck's own history.
-import { ALERT_RULES, DRIFT_RULES } from './rules.js';
+import { ALERT_RULES } from './rules.js';
 
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const vals = (a, k) => a.map((s) => s[k]).filter((v) => v != null);
@@ -137,19 +137,4 @@ export function tripDebrief(s, typical = null, drift = []) {
   lines.sort((a, b) => RANK[b.level] - RANK[a.level]);
   const ok = !lines.some((l) => RANK[l.level] >= 2);
   return { ok, headline: ok ? 'All normal' : 'Needs a look', lines };
-}
-
-// Slow changes across many trips, stated per month so they are easy to judge.
-export function trendInsights(trips) {
-  const out = [];
-  for (const r of DRIFT_RULES) {
-    const p = trips.filter((t) => t[r.metric] != null).map((t) => [Date.parse(t.id) / 864e5, t[r.metric]]);
-    if (p.length < 8 || p.at(-1)[0] - p[0][0] < 14) continue;
-    const mx = mean(p.map((q) => q[0])), my = mean(p.map((q) => q[1]));
-    const slope = p.reduce((a, q) => a + (q[0] - mx) * (q[1] - my), 0) / p.reduce((a, q) => a + (q[0] - mx) ** 2, 0), month = slope * 30;
-    const limit = r.relative ? r.limit * Math.abs(my) : r.limit;
-    if (Math.abs(month) < limit / 2 || (r.dir === 'up' && month < 0) || (r.dir === 'down' && month > 0)) continue;
-    out.push({ level: 'info', text: `${r.label} is trending ${month > 0 ? 'up' : 'down'} about ${Math.abs(month).toFixed(1)}${r.unit} per month across ${p.length} trips. ${r.hint}` });
-  }
-  return out;
 }
