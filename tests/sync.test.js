@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closeTrip, uploadPending, fetchSummaries, fetchTrip } from '../src/sync.js';
+import { closeTrip, uploadPending, fetchSummaries, fetchTrip, loadService, saveService } from '../src/sync.js';
 import { simulateDrive } from '../src/sim.js';
 
 function memStore() {
@@ -69,4 +69,16 @@ test('fetchSummaries skips files already cached by sha', async () => {
 test('fetchTrip returns summary and samples', async () => {
   const t = await fetchTrip(cfg, 'T1', async (url) => ({ ok: url.endsWith('/trips/T1.json'), json: async () => ({ summary: {}, samples: [1] }) }));
   assert.deepEqual(t.samples, [1]);
+});
+test('service log round-trips through the private repo, including non-ASCII notes', async () => {
+  let stored = null;
+  const f = async (url, o = {}) => {
+    assert.ok(url.endsWith('/repos/me/4runner-data/contents/service.json'));
+    if (o.method === 'PUT') { stored = JSON.parse(o.body); assert.ok(!o.body.includes('SECRET')); return { ok: true, json: async () => ({ content: { sha: 'new' } }) }; }
+    return stored ? { ok: true, status: 200, json: async () => ({ content: stored.content, sha: 'new' }) } : { ok: false, status: 404 };
+  };
+  assert.deepEqual(await loadService(cfg, f), { log: null, sha: null });
+  const log = { entries: [{ id: 'a', date: '2024-10-07', notes: 'Rotor 1.255 in, 0W-20 °' }] };
+  assert.equal(await saveService(cfg, log, null, f), 'new');
+  assert.deepEqual((await loadService(cfg, f)).log, log);
 });

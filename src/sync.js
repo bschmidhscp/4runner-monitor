@@ -47,3 +47,21 @@ export async function fetchTrip(cfg, id, fetchFn = fetch) {
   if (!r.ok) throw new Error(`GitHub ${r.status}`);
   return r.json();
 }
+
+// Service log: one JSON file in the private data repo, never in the public code repo.
+const b64 = { enc: (s) => btoa(String.fromCharCode(...new TextEncoder().encode(s))), dec: (s) => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g, '')), (c) => c.charCodeAt(0))) };
+const svcUrl = (cfg) => `https://api.github.com/repos/${cfg.owner}/${cfg.repo}/contents/service.json`;
+
+export async function loadService(cfg, fetchFn = fetch) {
+  const r = await fetchFn(svcUrl(cfg), { headers: headers(cfg) });
+  if (r.status === 404) return { log: null, sha: null };
+  if (!r.ok) throw new Error(`GitHub ${r.status}`);
+  const j = await r.json();
+  return { log: JSON.parse(b64.dec(j.content)), sha: j.sha };
+}
+
+export async function saveService(cfg, log, sha, fetchFn = fetch) {
+  const r = await fetchFn(svcUrl(cfg), { method: 'PUT', headers: headers(cfg), body: JSON.stringify({ message: 'service log', content: b64.enc(JSON.stringify(log, null, 2)), ...(sha ? { sha } : {}) }) });
+  if (!r.ok) throw new Error(`GitHub ${r.status}`);
+  return (await r.json()).content.sha;
+}

@@ -1,13 +1,14 @@
-import { POLL, parseReply, parseDtcs } from './pids.js';
+import { POLL, ODOMETER, parseReply, parseDtcs } from './pids.js';
 import { createAlertEngine } from './alerts.js';
 import { connectCx, knownCx } from './obd.js';
 import { openStore } from './store.js';
-import { closeTrip, uploadPending } from './sync.js';
+import { closeTrip, uploadPending, loadService, saveService } from './sync.js';
 import { simulateDrive } from './sim.js';
 import { summarizeTrip } from './trip.js';
 import { analyze } from './analysis.js';
 import { liveInsights, tripDebrief, typicalOf } from './insights.js';
 import { initTrends } from './trends.js';
+import { mergeLogs, schedule, odometer, milesPerWeek } from './maintenance.js';
 
 // Which reading to trace beside each finding
 // [reading, smallest vertical span] so ordinary noise is not blown up into drama
@@ -42,6 +43,38 @@ const END_AFTER_MS = 45000; // engine off this long after running = trip over
 
 let store, link, run = null, busy = false, demoTrips = [], trends, lastTrip = null;
 const loadCfg = () => ({ repo: '4runner-data', ...JSON.parse(guard(() => localStorage.getItem('monitor.github')) || '{}') });
+
+// ---- service record: kept on this device and in the private data repo (never in the public code) ----
+let svc = JSON.parse(guard(() => localStorage.getItem('monitor.service')) || 'null') ?? { entries: [] }, demoSvc = null;
+const currentService = () => (demoTrips.length || DEMO ? (demoSvc ??= demoService()) : svc);
+const saveLocalService = () => guard(() => localStorage.setItem('monitor.service', JSON.stringify(svc)));
+async function syncService() {
+  const cfg = loadCfg();
+  if (!cfg.token || !cfg.owner) return;
+  try {
+    const remote = await loadService(cfg), merged = mergeLogs(svc, remote.log);
+    svc = merged; saveLocalService();
+    if (JSON.stringify(merged) !== JSON.stringify(mergeLogs(remote.log, null))) await saveService(cfg, merged, remote.sha);
+  } catch (e) { $('msg').textContent = `Service record not synced (${e.message}). It is saved on this device.`; }
+}
+async function addService(entry) {
+  const e = { ...entry, id: `${entry.date}-${Math.random().toString(36).slice(2, 8)}`, updated: new Date().toISOString() };
+  if (demoTrips.length || DEMO) { currentService().entries.unshift(e); return; } // demo edits stay in memory
+  svc.entries.unshift(e); saveLocalService(); await syncService(); showService();
+}
+// What is due, for the idle Drive card.
+async function maintenanceDue() {
+  const log = currentService(), trips = await history(), odo = odometer(log.entries, trips, log.reading);
+  if (!log.entries?.length) return []; // nothing to go on yet: say nothing rather than list every item as unrecorded
+  return schedule(log.entries, odo, Date.now(), milesPerWeek(log.entries, trips)).filter((m) => ['overdue', 'unknown', 'soon'].includes(m.status)).slice(0, 3)
+    .map((m) => ({ level: m.status === 'soon' ? 'info' : 'watch', text: `${m.label}${m.status === 'unknown' ? '' : m.status === 'overdue' ? ' is overdue' : ' is due soon'}. ${m.text}` }));
+}
+async function showService() {
+  if (lastTrip) return showDebrief(); // the debrief already includes it
+  const lines = await maintenanceDue();
+  $('debrief').innerHTML = lines.map((l) => `<li data-level="${l.level}"></li>`).join('');
+  $('debrief').querySelectorAll('li').forEach((n, i) => { n.textContent = lines[i].text; });
+}
 const setLink = (text, s = 'off') => { $('link').textContent = text; $('link').dataset.s = s; };
 
 // What a normal trip looks like for this truck, from every trip we know about (this phone plus the cached repo copy).
@@ -140,8 +173,9 @@ async function showDebrief() {
   $('idleCard').dataset.level = rep.ok ? 'good' : 'watch'; $('idleChip').textContent = rep.ok ? 'Clean trip' : 'Look at this';
   swapText($('idleTitle'), rep.ok ? 'A clean trip' : 'Something to look at');
   $('idleText').textContent = `${lastTrip.miles} miles, saved. Start the truck for the next one.`;
-  $('debrief').innerHTML = rep.lines.map((l) => `<li data-level="${l.level}"></li>`).join('');
-  $('debrief').querySelectorAll('li').forEach((n, i) => { n.textContent = rep.lines[i].text; });
+  const lines = [...rep.lines, ...(await maintenanceDue())];
+  $('debrief').innerHTML = lines.map((l) => `<li data-level="${l.level}"></li>`).join('');
+  $('debrief').querySelectorAll('li').forEach((n, i) => { n.textContent = lines[i].text; });
 }
 
 // ---- trip lifecycle: starts on connect, ends when the engine stops or the adapter drops ----
@@ -201,6 +235,8 @@ async function drive(device) {
   const l = await connectCx(device).catch((e) => { if (!device) $('msg').textContent = `Could not connect: ${e.message}`; return null; });
   if (!l) { busy = false; setLink('Waiting for adapter'); return; }
   link = l;
+  const odo = ODOMETER.parse(parseReply(await l.request(ODOMETER.header, ODOMETER.cmd))); // not every ECU answers; then the log carries the estimate
+  if (odo) { svc.reading = { miles: odo, t: Date.now() }; saveLocalService(); }
   const r = await startRun(false); busy = false;
   setLink('Live', 'live');
   l.onDisconnect(() => endTrip(r));
@@ -234,7 +270,7 @@ $('settings').onclick = () => { const c = loadCfg(); $('owner').value = c.owner 
 $('dlg').onclose = () => {
   if ($('dlg').returnValue !== 'save') return;
   guard(() => localStorage.setItem('monitor.github', JSON.stringify({ owner: $('owner').value.trim(), repo: '4runner-data', token: $('token').value.trim() })));
-  uploadNow(); trends.refresh();
+  uploadNow(); syncService().then(() => { showService(); trends.refresh(); });
 };
 function showTab(name) {
   const swap = () => {
@@ -260,15 +296,26 @@ function fakeHistory() {
 
 // A demo trip's second-by-second data: the simulator, with the transmission running hotter after the step.
 const demoSamples = (id) => { const t = demoTrips.find((x) => x.id === id); return t ? simulateDrive({ durationS: 1200 }).map((s) => ({ ...s, atfF: s.atfF == null ? null : s.atfF + t.demoAtf })) : null; };
-function toggleDemo() { if (demoTrips.length) demoTrips = []; else fakeHistory(); return demoTrips.length > 0; }
+function toggleDemo() { if (demoTrips.length) demoTrips = []; else fakeHistory(); demoSvc = null; showService(); return demoTrips.length > 0; }
+
+// Invented service history for the demo (dates relative to today), so the schedule shows a mix of states.
+function demoService() {
+  const ago = (d) => new Date(Date.now() - d * 864e5).toISOString().slice(0, 10), soon = (d) => new Date(Date.now() + d * 864e5).toISOString().slice(0, 10);
+  return { entries: [
+    { id: 'd1', date: ago(95), odo: 59200, title: 'Odometer reading', items: ['odometer'] },
+    { id: 'd2', date: ago(210), odo: 57350, title: 'Oil change and tire rotation', items: ['oil', 'rotate'], notes: 'Invented demo entry.' },
+    { id: 'd3', date: ago(700), odo: 52800, title: 'Brake inspection', items: ['brakeCheck', 'multipoint'], notes: 'Invented demo entry. Pads 9/32 in.' },
+    { id: 'd4', date: ago(730), odo: 52700, title: 'State emissions inspection', items: ['inspection'], goodUntil: soon(35) },
+  ] };
+}
 
 (async () => {
   $('boot').remove(); $('idle').classList.remove('hidden');
   store = await openStore();
-  trends = initTrends({ store, loadCfg, demoTrips: () => demoTrips, demoSamples, toggleDemo });
+  trends = initTrends({ store, loadCfg, demoTrips: () => demoTrips, demoSamples, toggleDemo, service: currentService, addService });
   if (DEMO && q.has('history')) fakeHistory();
   for (const id of await store.orphanTripIds()) await closeTrip(store, id, []); // tab died mid-drive: summarize what was saved
-  uploadNow();
+  uploadNow(); showService(); syncService().then(showService);
   if (!navigator.bluetooth && !DEMO) { showTab('trends'); $('connect').classList.add('hidden'); } // desktop: analysis first
   if (DEMO) demoDrive();
 })();

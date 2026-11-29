@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { POLL, parseReply, parseDtcs } from '../src/pids.js';
+import { POLL, parseReply, parseDtcs, ODOMETER } from '../src/pids.js';
 
 const val = (key, text) => POLL.find((p) => p.key === key).parse(parseReply(text));
 
@@ -22,3 +22,4 @@ test('parses DTCs', () => {
   assert.deepEqual(parseDtcs('43 00 00 00 00 00 00'), []);
   assert.equal(parseDtcs('NO DATA'), null);
 });
+test('parses odometer in miles', () => assert.equal(ODOMETER.parse(parseReply('41 A6 00 08 B7 B0')), 35500));

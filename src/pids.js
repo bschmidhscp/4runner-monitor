@@ -42,3 +42,6 @@ export function parseDtcs(text) {
     return 'PCBU'[n >> 2] + (n & 3) + p.slice(1);
   });
 }
+
+// Odometer (PID A6), read once at connect. Many 2020 Toyotas do not answer it; then the service log and trip miles carry the estimate.
+export const ODOMETER = { header: '7E0', cmd: '01A6', parse: need(4, (b) => Math.round((((b[0] * 2 ** 24 + b[1] * 2 ** 16 + b[2] * 256 + b[3]) / 10) * 0.621371))) };

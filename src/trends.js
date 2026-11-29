@@ -2,6 +2,7 @@ import { fetchSummaries, fetchTrip } from './sync.js';
 import { analyze, MODELS, AXES, signature } from './analysis.js';
 import { tripDebrief, typicalOf } from './insights.js';
 import { LIMITS } from './rules.js';
+import { KINDS, schedule, odometer, milesPerWeek, addServiceContext, statusLevel } from './maintenance.js';
 
 const $ = (id) => document.getElementById(id);
 const C = { info: '#2997ff', watch: '#ff9f0a', alert: '#ff453a', text: '#f5f5f7', dim: '#86868b', grid: 'rgba(255,255,255,.08)' };
@@ -59,9 +60,9 @@ function createRadar(svg) {
   }, draw };
 }
 
-export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo }) {
+export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo, service, addService }) {
   const radar = createRadar($('radar')); radar.draw();
-  let sig = null, replayRaf = 0;
+  let sig = null, replayRaf = 0, maint = [], odo = null, mpw = null, svcLog = { entries: [] };
   let trips = [], range = 90, metric = 'cruiseAtfDeltaF', selected = null, an = analyze([]), cache = {}, note = '';
   try { cache = JSON.parse(localStorage.getItem('monitor.cache') || '{}'); } catch { /* private window */ }
   const visible = () => (range ? trips.filter((t) => Date.parse(t.id) > Date.now() - range * 864e5) : trips);
@@ -78,7 +79,9 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo 
     const all = new Map();
     for (const s of [...remote, ...(await store.listTrips()).map((t) => t.summary), ...demoTrips()]) all.set(s.id, s);
     trips = [...all.values()].sort((a, b) => (a.id < b.id ? -1 : 1));
-    an = analyze(trips); // always on the full history: the range only changes what is drawn
+    svcLog = service(); const entries = svcLog.entries ?? [];
+    odo = odometer(entries, trips, svcLog.reading); mpw = milesPerWeek(entries, trips); maint = schedule(entries, odo, Date.now(), mpw);
+    an = addServiceContext(analyze(trips), entries); // always on the full history: the range only changes what is drawn
     render();
   }
 
@@ -89,6 +92,15 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo 
     if (proj.length) return { level: proj[0].level, note: `Limit in about ${proj[0].weeks} weeks` };
     if (other.length) return { level: 'info', note: `Improved ${day(other[0].since)}` };
     return { level: 'good', note: 'Normal' };
+  };
+
+  const maintState = () => {
+    if (!(svcLog.entries ?? []).length) return { level: '', note: 'No record yet' };
+    const over = maint.filter((m) => m.status === 'overdue'), none = maint.filter((m) => m.status === 'unknown'), soon = maint.filter((m) => m.status === 'soon');
+    if (over.length) return { level: 'watch', note: `${over.length} overdue` };
+    if (none.length) return { level: 'watch', note: `${none.length} not on record` };
+    if (soon.length) return { level: 'info', note: `Next: ${soon[0].label.toLowerCase()}` };
+    return { level: 'good', note: 'Up to date' };
   };
 
   function setIdx(i) {
@@ -107,28 +119,38 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo 
   }
 
   function renderHorizon() {
-    const items = [...an.hypotheses.map((h) => ({ kind: 'now', level: h.level, work: h.work, why: h.title, when: h.when, z: h.z })), ...an.projections.map((p) => ({ kind: 'eta', level: p.level, work: p.work, why: p.title, weeks: p.weeks, lo: p.lo, hi: p.hi }))]
-      .sort((a, b) => (a.kind === 'now' ? (a.when === 'Now' ? -2 : -1) : a.weeks) - (b.kind === 'now' ? (b.when === 'Now' ? -2 : -1) : b.weeks));
-    if (!items.length) { $('horizon').innerHTML = `<p class="dim pad">${an.ready ? 'Nothing is queued. When the data points to work, it shows here with a time window.' : 'Likely work appears here once there are 10 trips.'}</p>`; return; }
+    // Findings from the driving data, projections, and the maintenance schedule, on one timeline.
+    const items = [
+      ...an.hypotheses.map((h) => ({ kind: 'now', level: h.level, work: h.work, why: h.title, label: h.when === 'Now' ? 'Have it looked at now' : 'Soon', rank: h.when === 'Now' ? -3 : -1 })),
+      ...maint.filter((m) => m.status === 'overdue' || m.status === 'unknown').map((m) => ({ kind: 'now', level: 'watch', work: m.label, why: m.text, label: m.status === 'overdue' ? 'Overdue' : 'Not on record', rank: m.status === 'overdue' ? -2 : -1.5 })),
+      ...an.projections.map((p) => ({ kind: 'eta', level: p.level, work: p.work, why: `${p.title}. Likely window: ${p.lo} to ${p.hi} weeks.`, weeks: p.weeks, lo: p.lo, hi: p.hi, rank: p.weeks })),
+      // items due at the same mileage are one shop visit, so they share a row
+      ...Object.values(maint.filter((m) => (m.status === 'soon' || m.status === 'ok') && m.eta != null && m.eta <= 26).reduce((g, m) => { const k = m.dueMiles ?? m.kind; (g[k] ??= []).push(m); return g; }, {}))
+        .map((ms) => ({ kind: 'eta', level: ms.some((m) => m.status === 'soon') ? 'info' : 'good', weeks: Math.max(0, Math.min(...ms.map((m) => m.eta))), rank: Math.min(...ms.map((m) => m.eta)),
+          work: ms.length > 1 ? `${ms[0].dueMiles.toLocaleString('en-US')}-mile service` : ms[0].label, why: ms.length > 1 ? `${ms.map((m) => m.label).join(', ')}. ${ms[0].text.replace(/^.*?(Due at)/, '$1')}` : ms[0].text })),
+    ].sort((a, b) => a.rank - b.rank);
+    if (!items.length) { $('horizon').innerHTML = `<p class="dim pad">${an.ready ? 'Nothing is queued. When the data or the schedule points to work, it shows here with a time window.' : 'Likely work appears here from your service record now, and from the driving data after 10 trips.'}</p>`; return; }
     const pc = (w) => `${Math.min(100, (w / 26) * 100).toFixed(2)}%`;
     $('horizon').innerHTML = `<div class="hz"><div class="hz-axis"><div></div><div>${[['Now', 0], ['4 wk', 4], ['12 wk', 12], ['26 wk', 26]].map(([l, w]) => `<span style="left:${pc(w)}">${l}</span>`).join('')}</div></div>` +
       items.map((it, i) => `<div class="hz-row" style="--i:${i}"><div class="hz-l"><h4></h4><p></p></div><div class="hz-t" data-level="${it.level}">${[4, 12].map((w) => `<i class="g" style="left:${pc(w)}"></i>`).join('')}` +
-        (it.kind === 'eta' ? `<i class="hz-bar" style="left:${pc(it.lo)};width:${(((it.hi - it.lo) / 26) * 100).toFixed(2)}%"></i><b class="hz-dot" style="left:${pc(it.weeks)}"></b>` : `<b class="hz-dot" style="left:0"></b><span class="hz-when">${it.when === 'Now' ? 'Have it looked at now' : 'Soon'}</span>`) + `</div></div>`).join('') + `</div>`;
-    $('horizon').querySelectorAll('.hz-row').forEach((n, i) => { n.querySelector('h4').textContent = items[i].work; n.querySelector('p').textContent = items[i].kind === 'eta' ? `${items[i].why}. Likely window: ${items[i].lo} to ${items[i].hi} weeks.` : items[i].why; });
+        (it.kind === 'eta' ? `${it.lo != null ? `<i class="hz-bar" style="left:${pc(it.lo)};width:${(((it.hi - it.lo) / 26) * 100).toFixed(2)}%"></i>` : ''}<b class="hz-dot" style="left:${pc(it.weeks)}"></b>` : `<b class="hz-dot" style="left:0"></b><span class="hz-when">${it.label}</span>`) + `</div></div>`).join('') + `</div>`;
+    $('horizon').querySelectorAll('.hz-row').forEach((n, i) => { n.querySelector('h4').textContent = items[i].work; n.querySelector('p').textContent = items[i].why; });
   }
 
   function renderFindings() {
     const found = [...an.items, ...an.projections], top = an.hypotheses[0], demo = demoTrips().length > 0;
     let title, sub, level, chip;
-    if (!trips.length) { title = 'No trips yet'; sub = `Trends appear once you have driven a few times. To see how it works now, choose Show demo data. ${note}`; level = ''; chip = 'Standing by'; }
+    const over = maint.filter((m) => m.status === 'overdue');
+    if (top) { const it = an.items.find((i) => top.keys.includes(i.key)); title = top.title; sub = `Since ${day(it.since)}, across ${an.n} trips and compared with what is normal for your truck at the same air temperature, load and speed.`; level = 'watch'; chip = 'Needs attention'; }
+    else if (over.length) { title = over.length === 1 ? `${over[0].label} is overdue` : `${over.length} services are overdue`; sub = `${over.length === 1 ? over[0].text : over.map((m, i) => (i ? m.label.toLowerCase() : m.label)).join(' and ') + ', by your service record and Toyota\'s schedule.'}${an.ready ? '' : ` Driving trends start after 10 trips (${trips.length} so far).`}`; level = 'watch'; chip = 'Service due'; }
+    else if (!trips.length) { title = 'No trips yet'; sub = `Trends appear once you have driven a few times. To see how it works now, choose Show demo data. ${note}`; level = ''; chip = 'Standing by'; }
     else if (!an.ready) { title = 'Still learning your truck'; sub = `${trips.length} of 10 trips so far. After 10, this learns what is normal at each air temperature, load and speed, and tells you when something moves.`; level = 'info'; chip = 'Learning'; }
-    else if (top) { const it = an.items.find((i) => top.keys.includes(i.key)); title = top.title; sub = `Since ${day(it.since)}, across ${an.n} trips and compared with what is normal for your truck at the same air temperature, load and speed.`; level = 'watch'; chip = 'Needs attention'; }
     else if (!found.length) { title = 'Nothing unusual'; sub = `Across ${an.n} trips, every system is where the conditions say it should be. Weather and driving style are already accounted for.`; level = 'good'; chip = 'All normal'; }
     else { title = 'Nothing has changed, one thing to watch'; sub = `Across ${an.n} trips, compared with what is normal for your truck at the same air temperature, load and speed.`; level = 'info'; chip = 'Watching'; }
     $('fTitle').textContent = title; $('fSub').textContent = (demo ? 'Demo data: 28 invented trips over 12 weeks. ' : '') + sub + (note ? ' ' + note : '');
     $('heroChip').textContent = chip; if (level) $('hero').dataset.level = level; else delete $('hero').dataset.level;
     $('demo').textContent = demo ? 'Hide demo data' : 'Show demo data';
-    $('sysbar').innerHTML = SYS.map((sy, i) => { const st = sysState(sy); return `<div class="sg"${st.level ? ` data-level="${st.level}"` : ''} style="--i:${i}"><i></i><span>${sy.label}</span><small>${st.note}</small></div>`; }).join('');
+    $('sysbar').innerHTML = [...SYS.map((sy) => [sy.label, sysState(sy)]), ['Maintenance', maintState()]].map(([label, st], i) => `<div class="sg"${st.level ? ` data-level="${st.level}"` : ''} style="--i:${i}"><i></i><span>${label}</span><small>${st.note}</small></div>`).join('');
     // signature + scrubber
     stopReplay(); sig = signature(an, trips);
     const has = !!sig && sig.ids.length > 1;
@@ -153,6 +175,40 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo 
     return `<button class="mrow${flag ? ' flag' : ''}${m.key === metric ? ' on' : ''}" data-k="${m.key}"><span class="mn">${m.label}</span><span class="mv">${cur.toFixed(m.d)}<small>${m.unit}</small></span><svg viewBox="0 0 88 24" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg><em>${flag ? 'Changed' : delta}</em></button>`;
   }
 
+  // Service: the schedule with what is due, and the history as a timeline. All user text goes in through textContent.
+  const CHIP = { overdue: 'Overdue', unknown: 'Not on record', soon: 'Due soon', ok: 'Upcoming', conditional: 'If towing' };
+  const fmtDay = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  function renderService() {
+    const entries = svcLog.entries ?? [];
+    $('svcOdo').textContent = odo ? `About ${odo.miles.toLocaleString('en-US')} miles${odo.estimated ? ', estimated from the last odometer reading plus tracked trips' : ''}.${mpw ? ` You drive about ${Math.round(mpw)} miles a week.` : ''} Intervals are from Toyota's maintenance guide for this truck.` : 'Add a service record with an odometer reading to start tracking maintenance.';
+    $('svcList').innerHTML = maint.map((m, i) => `<div class="svc-row" style="--i:${i}"><span class="chip"${statusLevel[m.status] ? ` data-level="${statusLevel[m.status]}"` : ''}>${CHIP[m.status]}</span><div><h4></h4><p></p></div>${m.status === 'conditional' ? '<span></span>' : `<button class="btn link mark" data-kind="${m.kind}">Mark done</button>`}</div>`).join('');
+    $('svcList').querySelectorAll('.svc-row').forEach((n, i) => { n.querySelector('h4').textContent = maint[i].label; n.querySelector('p').textContent = maint[i].text; });
+    $('svcLog').innerHTML = entries.length ? entries.map(() => '<li><i></i><div><span class="when"></span><h4></h4><p class="items"></p><p class="notes"></p></div></li>').join('') : '<li class="empty">No service history yet. Add the last service you remember.</li>';
+    $('svcLog').querySelectorAll('li:not(.empty)').forEach((n, i) => {
+      const e = entries[i];
+      n.querySelector('.when').textContent = `${fmtDay(e.date)}${e.odo != null ? `, ${e.approx ? 'about ' : ''}${Number(e.odo).toLocaleString('en-US')} mi` : ''}`;
+      n.querySelector('h4').textContent = e.title || 'Service';
+      n.querySelector('.items').textContent = (e.items ?? []).filter((k) => k !== 'odometer').map((k) => KINDS[k] ?? k).join(', ');
+      n.querySelector('.notes').textContent = e.notes ?? '';
+    });
+  }
+  function openService(kind) {
+    $('sDate').value = new Date().toLocaleDateString('en-CA'); $('sOdo').value = odo ? Math.round(odo.miles) : ''; $('sTitle').value = kind ? KINDS[kind] : ''; $('sNotes').value = '';
+    $('sKinds').innerHTML = Object.entries(KINDS).map(([k, l]) => `<label class="kind"><input type="checkbox" value="${k}"${k === kind ? ' checked' : ''}><span>${l}</span></label>`).join('');
+    $('svcDlg').showModal();
+  }
+  $('svcAdd').onclick = () => openService();
+  $('svcList').onclick = (e) => { const b = e.target.closest('.mark'); if (b) openService(b.dataset.kind); };
+  $('svcDlg').onclose = async () => {
+    if ($('svcDlg').returnValue !== 'save') return;
+    const date = $('sDate').value, odoIn = $('sOdo').value.trim(), items = [...$('sKinds').querySelectorAll('input:checked')].map((x) => x.value);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return;
+    const n = odoIn === '' ? null : Math.round(Number(odoIn)); // validate: a plausible whole number of miles, or nothing
+    const entry = { date, odo: Number.isFinite(n) && n >= 0 && n < 1e6 ? n : null, items, title: $('sTitle').value.trim().slice(0, 120) || items.map((k) => KINDS[k]).join(', ') || 'Service', notes: $('sNotes').value.trim().slice(0, 1000) };
+    if (items.includes('inspection')) { const d = new Date(date + 'T12:00:00Z'); d.setUTCFullYear(d.getUTCFullYear() + 2); entry.goodUntil = d.toISOString().slice(0, 10); } // DC inspections run two years
+    await addService(entry); await refresh();
+  };
+
   function render() {
     const rows = visible(), last = trips.at(-1);
     renderFindings();
@@ -161,7 +217,8 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo 
       $('health').innerHTML = `<h2>Last trip, ${new Date(last.id).toLocaleDateString(undefined, { month: 'long', day: 'numeric' })}</h2><ul class="lines">${rep.lines.map(li).join('')}</ul>`;
     } else $('health').innerHTML = '';
     const miles = rows.reduce((a, t) => a + (t.miles || 0), 0);
-    $('kpis').innerHTML = [[rows.length, 'trips'], [miles.toFixed(0), 'miles'], [rows.filter((t) => t.alerts.length).length, 'trips with alerts']].map(([n, l]) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('');
+    $('kpis').innerHTML = [[odo ? odo.miles.toLocaleString('en-US') : '--', odo?.estimated ? 'odometer, estimated' : 'odometer'], [rows.length, 'trips'], [miles.toFixed(0), 'miles tracked']].map(([n, l]) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('');
+    renderService();
     $('multiples').innerHTML = M.map((m) => mrow(m, rows)).join('');
     $('metric').innerHTML = M.map((m) => `<option value="${m.key}"${m.key === metric ? ' selected' : ''}>${m.label}${bad(m.key) ? ' (changed)' : ''}</option>`).join('');
     $('range').querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.d) === range));
