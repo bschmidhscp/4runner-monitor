@@ -26,6 +26,18 @@ const DEMO = q.has('demo') || q.has('faults');
 const LEVELS = ['watch', 'alert', 'critical'];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const guard = (fn) => { try { return fn(); } catch { return null; } }; // localStorage / audio can throw in private windows
+const REDUCE = matchMedia('(prefers-reduced-motion: reduce)').matches;
+// Text that changes re-enters with a short rise, so a new verdict reads as an event, not a flicker.
+const swapText = (el, text) => { if (el.textContent === text) return; el.textContent = text; if (REDUCE) return; el.classList.remove('swap-in'); void el.offsetWidth; el.classList.add('swap-in'); };
+// Numbers glide to their new value (150 ms response, no overshoot) instead of jumping.
+function tween(node, to, d, sign) {
+  const fmt = (v) => (sign && v > 0 ? '+' : '') + v.toFixed(d), from = node._v;
+  node._v = to; cancelAnimationFrame(node._r);
+  if (from == null || REDUCE) { node.nodeValue = fmt(to); return; }
+  const t0 = performance.now();
+  const step = (t) => { const p = Math.min(1, (t - t0) / 450), e = 1 - (1 - p) ** 3; node.nodeValue = fmt(from + (to - from) * e); if (p < 1) node._r = requestAnimationFrame(step); };
+  node._r = requestAnimationFrame(step);
+}
 const END_AFTER_MS = 45000; // engine off this long after running = trip over
 
 let store, link, run = null, busy = false, demoTrips = [], trends, lastTrip = null;
@@ -65,22 +77,44 @@ $('ack').onclick = () => { if (run) { for (const a of run.active) run.acked.add(
 
 // ---- live view ----
 const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
+const CHIP = { good: 'Normal', info: 'Heads up', watch: 'Watch', alert: 'Alert' };
+const ALERT_NAME = { atf: 'Trans fluid', coolant: 'Coolant', charge: 'Charging', battery: 'Battery', trim: 'Fuel trim', idle: 'Idle', mil: 'Check engine' };
+
+// Flighty-style journey: a rail that fills as the trip goes, with a node for each thing that happened.
+function journey(r) {
+  const t0 = r.samples[0].t, now = r.samples.at(-1).t, span = Math.max(now - t0, 480000), pc = (t) => `${(((t - t0) / span) * 100).toFixed(2)}%`;
+  const started = r.samples.find((x) => x.rpm > 400), warm = r.samples.find((x) => x.coolantF >= 190);
+  const nodes = [{ t: started?.t ?? t0, label: 'Start', level: 'good' }];
+  if (warm) nodes.push({ t: warm.t, label: `Warm ${mmss(warm.t - t0)}`, level: 'good' });
+  for (const [id, t] of r.alertAt) nodes.push({ t, label: ALERT_NAME[id.split('-')[0]] ?? id, level: id.endsWith('watch') ? 'watch' : 'alert' });
+  $('journey').innerHTML = `<i class="rail"></i><i class="done" style="width:${pc(now)}"></i>` +
+    nodes.map((n) => `<b class="node on" data-level="${n.level}" style="left:${pc(n.t)}"></b><span class="lab" style="left:${pc(n.t)}">${n.label}</span>`).join('') + `<b class="node now" style="left:${pc(now)}"></b>`;
+}
+
+// Headroom to the limit, with the current climb drawn forward as a dashed tail.
+function room(m) {
+  const pc = (x) => Math.max(0, Math.min(100, ((x - m.lo) / (m.hi - m.lo)) * 100)), v = pc(m.v), tail = m.slope > 0.3 ? pc(m.v + m.slope * 10) : null;
+  return `<div class="room" role="img" aria-label="Headroom to the temperature limits"><i class="fill" style="width:${v}%"></i>${tail != null ? `<i class="proj" style="left:${v}%;width:${tail - v}%"></i>` : ''}${m.marks.map((x, i) => `<b class="mk${i ? ' hi' : ''}" style="left:${pc(x)}%"></b>`).join('')}</div>`;
+}
+
 function render(r) {
   const full = liveInsights(r.samples, r.typical), s = r.samples.at(-1);
   const ins = { ...full, items: full.level === 'good' ? full.items : full.items.slice(1) }; // the headline already states the top item
-  $('vText').textContent = ins.text; $('vDetail').textContent = ins.detail;
+  $('verdict').dataset.level = ins.level; $('vChip').textContent = CHIP[ins.level];
+  swapText($('vText'), ins.text); swapText($('vDetail'), ins.detail);
   $('clock').textContent = mmss(s.t - r.samples[0].t); $('miles').textContent = `${r.miles.toFixed(1)} mi`;
-  $('insights').innerHTML = ins.items.map((i) => `<div class="row2" data-level="${i.level}"><i class="st"></i><div><h3></h3><p></p></div>${TRACE[i.tag] ? spark(r.samples, TRACE[i.tag]) : '<span></span>'}</div>`).join('');
+  journey(r);
+  $('insights').innerHTML = ins.items.map((i) => `<div class="row2" data-level="${i.level}"><i class="st"></i><div><h3></h3><p></p>${i.meta ? room(i.meta) : ''}</div>${TRACE[i.tag] ? spark(r.samples, TRACE[i.tag]) : '<span></span>'}</div>`).join('');
   $('insights').querySelectorAll('.row2').forEach((n, i) => { n.querySelector('h3').textContent = ins.items[i].title; n.querySelector('p').textContent = ins.items[i].detail; });
   paintTruck(s, full.items);
 }
 
-// The four callouts on the truck drawing: value from the latest sample, dot color from the worst finding for that system.
+// The four callouts on the truck drawing: value from the latest sample, tint from the worst finding for that system.
 const SYSTEMS = {
-  engine: { tags: ['coolant', 'idle', 'codes'], val: (s) => (s.coolantF == null ? null : [Math.round(s.coolantF), ' °F']) },
-  fuel: { tags: ['fuel'], val: (s) => (s.stft1 == null || s.ltft1 == null || s.stft2 == null || s.ltft2 == null ? null : [(((s.stft1 + s.ltft1 + s.stft2 + s.ltft2) / 2)).toFixed(1).replace(/^(\d)/, '+$1'), ' %']) },
-  atf: { tags: ['atf'], val: (s) => (s.atfF == null ? null : [Math.round(s.atfF), ' °F']) },
-  power: { tags: ['power'], val: (s) => (s.volts == null ? null : [s.volts.toFixed(1), ' V']) },
+  engine: { tags: ['coolant', 'idle', 'codes'], val: (s) => (s.coolantF == null ? null : { n: s.coolantF, d: 0, u: '°F' }) },
+  fuel: { tags: ['fuel'], val: (s) => (s.stft1 == null || s.ltft1 == null || s.stft2 == null || s.ltft2 == null ? null : { n: (s.stft1 + s.ltft1 + s.stft2 + s.ltft2) / 2, d: 1, u: '%', sign: true }) },
+  atf: { tags: ['atf'], val: (s) => (s.atfF == null ? null : { n: s.atfF, d: 0, u: '°F' }) },
+  power: { tags: ['power'], val: (s) => (s.volts == null ? null : { n: s.volts, d: 1, u: 'V' }) },
 };
 const RANK = { good: 0, info: 1, watch: 2, alert: 3 };
 function paintTruck(s, items) {
@@ -89,8 +123,9 @@ function paintTruck(s, items) {
     const level = !v ? '' : mine.length ? mine.reduce((a, i) => (RANK[i.level] > RANK[a] ? i.level : a), 'good') : 'good';
     document.querySelectorAll(`[data-sys="${k}"]`).forEach((n) => { if (level) n.dataset.level = level; else delete n.dataset.level; });
     const b = document.querySelector(`.call[data-sys="${k}"] b`);
-    b.textContent = v ? v[0] : '--';
-    if (v) { const u = document.createElement('small'); u.textContent = v[1].trim(); b.append(u); }
+    if (b.childNodes.length !== 2) { b.textContent = ''; b.append(document.createTextNode('--'), document.createElement('small')); }
+    const [num, unit] = b.childNodes;
+    if (v) { tween(num, v.n, v.d, v.sign); unit.textContent = v.u; } else { num.nodeValue = '--'; num._v = null; unit.textContent = ''; }
   }
 }
 
@@ -102,7 +137,8 @@ function setIdle(on) {
 async function showDebrief() {
   if (!lastTrip) return;
   const hist = await history(), rep = tripDebrief(lastTrip, typicalOf(hist.filter((t) => t.id !== lastTrip.id)), analyze(hist).items.filter((i) => i.worse).map((i) => ({ message: `${i.title}. ${i.detail}` })));
-  $('idleTitle').textContent = rep.ok ? 'A clean trip' : 'Something to look at';
+  $('idleCard').dataset.level = rep.ok ? 'good' : 'watch'; $('idleChip').textContent = rep.ok ? 'Clean trip' : 'Look at this';
+  swapText($('idleTitle'), rep.ok ? 'A clean trip' : 'Something to look at');
   $('idleText').textContent = `${lastTrip.miles} miles, saved. Start the truck for the next one.`;
   $('debrief').innerHTML = rep.lines.map((l) => `<li data-level="${l.level}"></li>`).join('');
   $('debrief').querySelectorAll('li').forEach((n, i) => { n.textContent = rep.lines[i].text; });
@@ -110,7 +146,7 @@ async function showDebrief() {
 
 // ---- trip lifecycle: starts on connect, ends when the engine stops or the adapter drops ----
 async function startRun(demo) {
-  run = { demo, id: null, engine: createAlertEngine(), seen: new Map(), acked: new Set(), chimed: new Set(), active: [], samples: [], miles: 0, quietSince: null, ran: false, stop: false, typical: typicalOf(await history()) };
+  run = { demo, id: null, engine: createAlertEngine(), seen: new Map(), acked: new Set(), chimed: new Set(), active: [], samples: [], miles: 0, quietSince: null, ran: false, stop: false, alertAt: new Map(), typical: typicalOf(await history()) };
   setIdle(false);
   navigator.wakeLock?.request('screen').catch(() => {});
   return run;
@@ -123,7 +159,7 @@ function onSample(r, s) {
   r.samples.push(s);
   if (!r.demo) store.addSample(r.id, s);
   r.active = r.engine.update(s);
-  for (const a of r.active) r.seen.set(a.id, a);
+  for (const a of r.active) { if (!r.seen.has(a.id)) r.alertAt.set(a.id, s.t); r.seen.set(a.id, a); }
   render(r); showAlerts(r.active, r);
   if (s.rpm > 400) { r.ran = true; r.quietSince = null; } else if (r.ran) r.quietSince ??= s.t;
   return r.ran && r.quietSince != null && s.t - r.quietSince > END_AFTER_MS;
@@ -201,9 +237,12 @@ $('dlg').onclose = () => {
   uploadNow(); trends.refresh();
 };
 function showTab(name) {
-  $('drive').classList.toggle('hidden', name !== 'drive'); $('trends').classList.toggle('hidden', name !== 'trends');
-  $('tabDrive').classList.toggle('on', name === 'drive'); $('tabTrends').classList.toggle('on', name === 'trends');
-  if (name === 'trends') trends.refresh();
+  const swap = () => {
+    $('drive').classList.toggle('hidden', name !== 'drive'); $('trends').classList.toggle('hidden', name !== 'trends');
+    $('tabDrive').classList.toggle('on', name === 'drive'); $('tabTrends').classList.toggle('on', name === 'trends');
+    if (name === 'trends') { trends.refresh(); $('trends').classList.add('enter'); setTimeout(() => $('trends').classList.remove('enter'), 1600); }
+  };
+  if (document.startViewTransition && !REDUCE) document.startViewTransition(swap); else swap();
 }
 $('tabDrive').onclick = () => showTab('drive'); $('tabTrends').onclick = () => showTab('trends');
 
@@ -211,10 +250,10 @@ $('tabDrive').onclick = () => showTab('drive'); $('tabTrends').onclick = () => s
 function fakeHistory() {
   const base = summarizeTrip(simulateDrive({ durationS: 1200 }), []), j = (i, a) => a * Math.sin(i * 12.9898) * Math.cos(i * 4.1414);
   demoTrips = Array.from({ length: 28 }, (_, i) => {
-    const iat = 78 - i * 1.4 + j(i, 3), load = 40 + ((i * 5) % 11) * 2;
+    const iat = 62 + 14 * Math.sin(i * 0.55) + j(i, 6), load = 40 + ((i * 5) % 11) * 2;
     return { ...base, id: new Date(Date.now() - (28 - i) * 3 * 864e5).toISOString(), startIatF: iat, avgIatF: iat + 3, cruiseLoad: load, cruiseMph: 62, avgMph: 38 + j(i, 4), stopFrac: 0.18 + j(i, 0.04),
       warmupMin: 6 + (70 - iat) * 0.08 + j(i, 0.15), peakCoolantF: 192 + (iat - 70) * 0.05 + j(i, 1), cruiseAtfDeltaF: 95 + 0.8 * (load - 50) + (i >= 18 ? 11 : 0) + j(i, 1.2),
-      avgAtfF: 175 + (i >= 18 ? 11 : 0) + j(i, 2), peakAtfF: 198 + (i >= 18 ? 11 : 0) + j(i, 2), keyOnVolts: 12.68 - (i > 10 ? (i - 10) * 0.009 : 0) - (70 - iat) * 0.002 + j(i, 0.01),
+      avgAtfF: 175 + (i >= 18 ? 11 : 0) + j(i, 2), peakAtfF: 198 + (i >= 18 ? 11 : 0) + j(i, 2), keyOnVolts: 12.8 - (i > 8 ? (i - 8) * 0.011 : 0) - (70 - iat) * 0.002 + j(i, 0.01),
       demoAtf: i >= 18 ? 11 : 0, avgChargeVolts: 14.1 + (70 - iat) * 0.004 + j(i, 0.03), mpg: 21 + j(i, 0.6), idleTrimB1: 1.2 + j(i, 0.4), idleTrimB2: 0.9 + j(i, 0.4), cruiseTrimB1: 1.4 + j(i, 0.4), cruiseTrimB2: 1 + j(i, 0.4), warmIdleRpm: 750 + j(i, 12), alerts: [] };
   });
 }

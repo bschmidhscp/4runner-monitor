@@ -57,6 +57,7 @@ export function liveInsights(samples, typical = null) {
     else if (eta <= 20) add(eta <= 8 ? 'watch' : 'info', `Transmission fluid ${f(s.atfF)} °F and climbing`, `Up ${f(slope, 1)} °F per minute. At this pace it hits ${next} °F in about ${Math.max(1, Math.round(eta))} min. Easing off now keeps it under.`);
     else if (warm && typical?.avgAtfF != null && s.atfF - typical.avgAtfF >= 15) add('info', `Transmission fluid ${f(s.atfF)} °F, hotter than usual`, `${f(s.atfF - typical.avgAtfF)} °F above your usual ${f(typical.avgAtfF)} °F. Normal when towing, climbing or on a hot day.`);
     else add('good', `Transmission fluid ${f(s.atfF)} °F${warm ? ', steady' : ', still warming'}`, typical?.avgAtfF != null ? `Your usual trip averages ${f(typical.avgAtfF)} °F.` : 'No history yet to compare against.');
+    items.at(-1).meta = { v: s.atfF, lo: 150, hi: 250, marks: [220, 230], slope: warm && slope > 0 ? slope : 0 }; // headroom to the limits, with the current climb
   }
 
   tag = 'coolant';

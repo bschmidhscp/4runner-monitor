@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { adjust, changePoint, analyze, MODELS, diagnose } from '../src/analysis.js';
+import { adjust, changePoint, analyze, MODELS, diagnose, signature, AXES } from '../src/analysis.js';
 
 // Deterministic jitter so the tests do not flake.
 const jit = (i, a) => a * Math.sin(i * 12.9898) * Math.cos(i * 4.1414);
@@ -37,4 +37,17 @@ test('change point needs a real step', () => {
 test('two banks drifting together point at something shared', () => {
   assert.match(diagnose(['idleTrimB1', 'idleTrimB2'])[0].detail, /shared/);
   assert.match(diagnose(['idleTrimB1'])[0].detail, /One bank/);
+});
+test('signature bulges on the axis that changed and stays calm elsewhere', () => {
+  const t = trips(24, (i) => ({ cruiseLoad: 40 + ((i * 5) % 11) * 2, cruiseMph: 62, cruiseAtfDeltaF: 95 + (i >= 15 ? 12 : 0) + jit(i, 1.2), mpg: 21 + jit(i, 0.5) }));
+  const an = analyze(t), sig = signature(an, t), last = sig.values.at(-1), atf = AXES.findIndex((a) => a.label === 'Transmission'), mpg = AXES.findIndex((a) => a.label === 'Economy');
+  assert.ok(last[atf] > 5, 'transmission axis is far outside normal');
+  assert.ok(Math.abs(last[mpg]) < 3, 'economy axis stays near normal');
+  assert.ok(sig.values[3][atf] < 3, 'early trips were normal');
+});
+test('hypotheses carry the work to do and how soon', () => {
+  const t = trips(24, (i) => ({ cruiseLoad: 40 + ((i * 5) % 11) * 2, cruiseMph: 62, cruiseAtfDeltaF: 95 + (i >= 15 ? 12 : 0) + jit(i, 1.2) }));
+  const h = analyze(t).hypotheses[0];
+  assert.match(h.work, /transmission fluid/i);
+  assert.ok(h.when === 'Now' || h.when === 'Soon');
 });
