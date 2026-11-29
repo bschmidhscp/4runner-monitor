@@ -179,9 +179,9 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 /* ---------- Diagnostics ---------- */
 #trends { max-width:1200px; margin:0 auto; }
 .kick { font-size:13px; color:var(--dim); }
-.dx-head { padding:32px 0 8px; } .dx-links { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin:0 -8px 24px; } .dx-links .btn { padding:6px 8px; font-size:14px; }
+.dx-head { padding:48px 0 0; } .dx-bar { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:8px 24px; margin-top:20px; } .dx-links { display:flex; flex-wrap:wrap; gap:4px; margin-right:-8px; } .dx-links .btn { padding:6px 8px; font-size:14px; }
 #mTitle { margin:0 0 12px; font-size:clamp(34px, 5.2vw, 52px); font-weight:600; letter-spacing:-.025em; line-height:1.05; text-wrap:balance; }
-#mSub { margin:0; color:var(--dim); font-size:18px; line-height:1.5; max-width:40em; } .dx-meta { margin:12px 0 0; color:var(--mute); font-size:13px; font-variant-numeric:tabular-nums; } .dx-meta span + span::before { content:''; display:inline-block; width:3px; height:3px; border-radius:50%; background:var(--mute); margin:0 10px 3px; }
+#mSub { margin:0; color:var(--dim); font-size:18px; line-height:1.5; max-width:40em; } .dx-meta { margin:0; color:var(--mute); font-size:13px; font-variant-numeric:tabular-nums; } .dx-meta span + span::before { content:''; display:inline-block; width:3px; height:3px; border-radius:50%; background:var(--mute); margin:0 10px 3px; }
 /* the one visual: subsystems as lanes, measured trips left of Now, projected work right of it */
 .dx-tl { margin:40px 0 0; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
 .tl-axis, .tl-row { display:grid; grid-template-columns:168px minmax(0,1fr); }
@@ -200,7 +200,7 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 .wl { position:absolute; top:3px; font-size:12px; color:var(--dim); white-space:nowrap; pointer-events:none; } /* sits above the start of its bar */
 .od { position:absolute; top:50%; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--c); border:0; padding:0; cursor:pointer; box-shadow:0 0 0 3px #000; }
 .sched { position:absolute; top:50%; width:9px; height:9px; margin:-4.5px 0 0 -4.5px; border-radius:2px; transform:rotate(45deg); background:#000; border:1.5px solid var(--accent); padding:0; cursor:pointer; } .sched:hover { background:var(--accent); } /* scheduled service: a diamond, like a planned event */
-@media (max-width:700px) { .tl-axis, .tl-row { grid-template-columns:104px minmax(0,1fr); } .wl { display:none; } .tl-name b { font-size:14px; } }
+@media (max-width:700px) { .tl-axis, .tl-row { grid-template-columns:104px minmax(0,1fr); } .wl, .tl-axis .ax span.alt { display:none; } .tl-name b { font-size:14px; } } /* narrow: every other month */
 .dx-sec { padding:56px 0 0; } .dx-sec > h2 { margin:0 0 12px; font-size:20px; font-weight:600; letter-spacing:-.01em; }
 .crow { display:grid; grid-template-columns:72px minmax(0,1fr) minmax(0,280px); gap:20px; align-items:baseline; width:100%; text-align:left; background:none; border:0; border-top:1px solid var(--line); padding:18px 0; transition:background-color .15s; }
 #cases .crow:last-child { border-bottom:1px solid var(--line); } .crow:hover { background:rgba(255,255,255,.025); }
@@ -230,7 +230,7 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 #sheetTitle { margin:10px 0 18px; font-size:clamp(26px, 4vw, 34px); font-weight:700; letter-spacing:-.03em; line-height:1.08; text-wrap:balance; }
 .lead { font-size:17px; color:var(--text); margin:0 0 18px; max-width:40em; } .sh { margin:32px 0 8px; font-size:13px; font-weight:500; color:var(--dim); }
 .win { position:relative; height:34px; margin:18px 0 4px; } .win .rail { position:absolute; left:0; right:0; top:14px; height:2px; background:rgba(255,255,255,.12); border-radius:1px; } .win .band { position:absolute; top:10px; height:10px; border-radius:5px; background:color-mix(in srgb, var(--c) 55%, transparent); min-width:10px; }
-.win .tk { position:absolute; top:24px; font:500 10px var(--mono); color:var(--mute); transform:translateX(-50%); } .win .tk:first-of-type { transform:none; }
+.win .tk { position:absolute; top:24px; font:12px var(--mono); color:var(--mute); transform:translateX(-50%); white-space:nowrap; } .win .tk:first-of-type { transform:none; } .win .tk:last-of-type { transform:translateX(-100%); }
 .evs { border-top:1px solid var(--line); } .ev { display:grid; grid-template-columns:84px minmax(0,1fr) 16px; gap:12px; align-items:start; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:13px 2px; font-size:15px; transition:background-color .15s; }
 .ev:hover { background:rgba(255,255,255,.03); } .ev .ev-k { font-size:13px; color:var(--mute); padding-top:1px; }
 .ev .chev { color:var(--mute); } .ev:not([data-go]) .chev { visibility:hidden; }
@@ -273,10 +273,9 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 
 <section id="trends" class="hidden">
   <header class="dx-head">
-    <div class="dx-links"><button class="btn link" data-go="archive">Telemetry archive</button><button class="btn link" data-go="service:">Service record</button><button id="demoData" class="btn link">Show demo data</button><button id="export" class="btn link">Export CSV</button></div>
     <h1 id="mTitle"></h1>
     <p id="mSub"></p>
-    <p id="mMeta" class="dx-meta"></p>
+    <div class="dx-bar"><p id="mMeta" class="dx-meta"></p><div class="dx-links"><button class="btn link" data-go="archive">Telemetry archive</button><button class="btn link" data-go="service:">Service record</button><button id="demoData" class="btn link">Show demo data</button><button id="export" class="btn link">Export CSV</button></div></div>
   </header>
   <section class="dx-tl" aria-label="Systems timeline"><div id="tl"></div></section>
   <section class="dx-sec"><h2>Open cases</h2><div id="cases"></div></section>
@@ -309,7 +308,7 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 <script>addEventListener('error', (e) => { const m = document.getElementById('bootMsg'); if (m) m.textContent = `The app could not start: ${e.message || 'a script failed to load'}. Reload the page.`; });</script>
 <script src="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.iife.min.js"></script>
 <!-- Versioned module URLs: bump v on each deploy so cached files can never mix across versions. -->
-<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=20261129k","./src/pids.js":"./src/pids.js?v=20261129k","./src/alerts.js":"./src/alerts.js?v=20261129k","./src/obd.js":"./src/obd.js?v=20261129k","./src/store.js":"./src/store.js?v=20261129k","./src/sync.js":"./src/sync.js?v=20261129k","./src/sim.js":"./src/sim.js?v=20261129k","./src/trip.js":"./src/trip.js?v=20261129k","./src/analysis.js":"./src/analysis.js?v=20261129k","./src/maintenance.js":"./src/maintenance.js?v=20261129k","./src/diagnose.js":"./src/diagnose.js?v=20261129k","./src/insights.js":"./src/insights.js?v=20261129k","./src/trends.js":"./src/trends.js?v=20261129k","./src/rules.js":"./src/rules.js?v=20261129k"}}</script>
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=20261129n","./src/pids.js":"./src/pids.js?v=20261129n","./src/alerts.js":"./src/alerts.js?v=20261129n","./src/obd.js":"./src/obd.js?v=20261129n","./src/store.js":"./src/store.js?v=20261129n","./src/sync.js":"./src/sync.js?v=20261129n","./src/sim.js":"./src/sim.js?v=20261129n","./src/trip.js":"./src/trip.js?v=20261129n","./src/analysis.js":"./src/analysis.js?v=20261129n","./src/maintenance.js":"./src/maintenance.js?v=20261129n","./src/diagnose.js":"./src/diagnose.js?v=20261129n","./src/insights.js":"./src/insights.js?v=20261129n","./src/trends.js":"./src/trends.js?v=20261129n","./src/rules.js":"./src/rules.js?v=20261129n"}}</script>
 <script type="module">import './src/app.js';</script>
 </body>
 </html>

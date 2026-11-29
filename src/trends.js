@@ -14,6 +14,7 @@ const STATS = [['miles', 'Miles', 1], ['warmupMin', 'Warm-up (min)', 1], ['peakA
   ['peakCoolantF', 'Peak coolant °F', 0], ['keyOnVolts', 'Battery at start V', 2], ['avgChargeVolts', 'Charging V', 2], ['warmIdleRpm', 'Warm idle rpm', 0],
   ['idleTrimB1', 'Idle trim B1 %', 1], ['idleTrimB2', 'Idle trim B2 %', 1], ['cruiseTrimB1', 'Highway trim B1 %', 1], ['cruiseTrimB2', 'Highway trim B2 %', 1], ['mpg', 'mpg (est.)', 1]];
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const fmt = (v, d) => (v == null ? '--' : v.toFixed(d));
 const day = (id) => new Date(id).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 const fmtDay = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -94,14 +95,14 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
       const future = mine.map((c) => {
         if (c.window[1] <= 0) return `<button class="od" data-sev="${c.severity}" style="left:${nowX}" data-go="case:${esc(c.id)}" title="${esc(c.title)}"></button><span class="wl" style="left:calc(${nowX} + 8px)">${esc(c.repair)}, now</span>`;
         const a = pct(now + Math.max(0, c.window[0]) * WEEK), b = pct(now + Math.min(FUT, c.window[1]) * WEEK);
-        return `<button class="win2" data-sev="${c.severity}" style="left:${a.toFixed(2)}%;width:${(b - a).toFixed(2)}%" data-go="case:${esc(c.id)}" title="${esc(c.title)}"></button><span class="wl" style="left:calc(${a.toFixed(2)}% + 2px)">${esc(c.repair)}</span>`;
+        return `<button class="win2" data-sev="${c.severity}" style="left:${a.toFixed(2)}%;width:${(b - a).toFixed(2)}%" data-go="case:${esc(c.id)}" title="${esc(c.title)}"></button><span class="wl" style="left:calc(${a.toFixed(2)}% + ${c.window[0] <= 0 ? 8 : 2}px)">${esc(c.repair)}</span>`;
       }).join('');
       const sched = maint.filter((x) => s.kinds.includes(x.kind) && (x.status === 'soon' || x.status === 'ok') && x.eta != null && x.eta <= FUT && !caseKinds.has(x.kind))
         .map((x) => `<button class="sched" style="left:${xs(now + x.eta * WEEK)}" data-go="service:${x.kind}" title="${esc(x.label)}: ${esc(x.text)}"></button>`).join('');
       const word = st.sev === 'nominal' ? 'Nominal' : STATUS[st.sev];
       return `<div class="tl-row" style="--i:${i}"><button class="tl-name" data-go="sys:${s.id}"><b>${esc(s.label)}</b><small${st.sev === 'nominal' || st.sev === 'nodata' ? '' : ` data-sev="${st.sev}"`}>${word}</small></button><div class="tl-track"><i class="past" style="width:${nowX}"></i><i class="base"></i>${marks}${hist}${sched}${future}<i class="nowline" style="left:${nowX}"></i></div></div>`;
     }).join('');
-    return `<div class="tl-axis"><div></div><div class="ax">${ticks.map((t) => `<span style="left:${xs(t)}">${new Date(t).toLocaleDateString('en-US', { month: 'short' })}</span>`).join('')}<span class="now" style="left:${nowX}">Now</span></div></div>${rows}`;
+    return `<div class="tl-axis"><div></div><div class="ax">${ticks.map((t, i) => `<span${i % 2 || Math.abs(t - now) < 6 * WEEK ? ' class="alt"' : ''} style="left:${xs(t)}">${new Date(t).toLocaleDateString('en-US', { month: 'short' })}</span>`).join('')}<span class="now" style="left:${nowX}">Now</span></div></div>${rows}`;
   }
 
   // ---------- drill-down sheet: a stack of views, Back walks up it ----------
@@ -139,7 +140,8 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
     else if (type === 'cases') show(casesView());
   }
 
-  const evRows = (ev) => `<div class="evs">${ev.map((e) => `<button class="ev" data-k="${e.kind}"${e.ref ? ` data-go="${esc(goOf(e.ref))}"` : ''}><span class="ev-k">${esc(e.kind)}</span><span>${esc(e.text)}</span><span class="chev">›</span></button>`).join('')}</div>`;
+  const KIND = { data: 'Data', record: 'Record', schedule: 'Schedule', projection: 'Trend', action: 'Action', watch: 'Watch', info: 'Note', overdue: 'Overdue', unknown: 'Not on record', soon: 'Due soon', ok: 'Upcoming', conditional: 'If towing' };
+  const evRows = (ev) => `<div class="evs">${ev.map((e) => `<button class="ev" data-k="${e.kind}"${e.ref ? ` data-go="${esc(goOf(e.ref))}"` : ''}><span class="ev-k">${esc(KIND[e.kind] ?? e.kind)}</span><span>${esc(e.text)}</span><span class="chev">›</span></button>`).join('')}</div>`;
   const winBar = (w, sev) => {
     const pc = (x) => `${Math.min(100, (x / 26) * 100).toFixed(1)}%`;
     return `<div class="win" data-sev="${sev}"><i class="rail"></i><i class="band" style="left:${pc(w[0])};width:calc(${pc(w[1] - w[0])} + 2px)"></i>${[0, 4, 12, 26].map((t) => `<span class="tk" style="left:${pc(t)}">${t ? `${t} wk` : 'Now'}</span>`).join('')}</div>`;
