@@ -4,7 +4,7 @@ import { analyze, MODELS, AXES, signature } from './analysis.js';
 import { tripDebrief, typicalOf } from './insights.js';
 import { LIMITS } from './rules.js';
 import { KINDS, schedule, odometer, milesPerWeek, addServiceContext, statusLevel } from './maintenance.js';
-import { buildCases, repairPlan, systemStatus, SYSTEMS, STATUS, systemOf } from './diagnose.js';
+import { buildCases, repairPlan, systemStatus, SYSTEMS, STATUS } from './diagnose.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -19,7 +19,7 @@ const day = (id) => new Date(id).toLocaleDateString('en-US', { month: 'short', d
 const fmtDay = (iso) => new Date(iso + 'T12:00:00Z').toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 const WORDS = ['No', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine'];
 const words = (n) => WORDS[n] ?? String(n);
-const windowText = (w) => (w[1] <= 0 ? 'Now' : `T−${w[0]} to ${w[1]} wk`);
+const windowText = (w) => (w[1] <= 0 ? 'Now' : w[0] <= 0 ? `Within ${w[1]} weeks` : `In ${w[0]} to ${w[1]} weeks`);
 const axis = () => ({ stroke: C.dim, font: '12px -apple-system, Inter, system-ui', grid: { stroke: C.grid, width: 1 }, ticks: { show: false }, size: 46 });
 const fade = (rgb) => (u) => { if (!Number.isFinite(u.bbox?.height)) return `rgba(${rgb},.3)`; /* legend asks before the chart has a size */ const g = u.ctx.createLinearGradient(0, u.bbox.top, 0, u.bbox.top + u.bbox.height); g.addColorStop(0, `rgba(${rgb},.32)`); g.addColorStop(1, `rgba(${rgb},0)`); return g; };
 const spark = (vals, w = 120, h = 26) => {
@@ -28,43 +28,8 @@ const spark = (vals, w = 120, h = 26) => {
   return `<svg viewBox="0 0 ${w} ${h}" preserveAspectRatio="none" aria-hidden="true"><path d="${v.map((x, i) => `${i ? 'L' : 'M'}${((i / (v.length - 1)) * w).toFixed(1)} ${(h - 2 - ((x - lo) / r) * (h - 4)).toFixed(1)}`).join('')}"/></svg>`;
 };
 
-// ---- signature plot ----
-const RN = AXES.length, RR = 120, reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const pol = (k, r) => { const a = -Math.PI / 2 + (k * 2 * Math.PI) / RN; return [r * Math.cos(a), r * Math.sin(a)]; };
-const rad = (b) => RR * Math.max(0, Math.min(1, 0.5 + b * 0.125)); // b = 0 (normal) sits at half radius, +4 scatters at the rim
-const NS = 'http://www.w3.org/2000/svg';
-const mk = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); parent?.append(e); return e; };
-
-// Eight systems around a circle, outward = worse than this truck's normal. Springs move it, so scrubbing never jumps.
-function createRadar(svg) {
-  [4, 0, -2].forEach((b, i) => mk('circle', { r: rad(b), class: i === 1 ? 'ring base' : 'ring' }, svg));
-  mk('circle', { r: rad(2), class: 'ring watch' }, svg);
-  for (let k = 0; k < RN; k++) {
-    const [x, y] = pol(k, RR + 6); mk('path', { class: 'spoke', d: `M0 0L${x.toFixed(1)} ${y.toFixed(1)}` }, svg);
-    const [lx, ly] = pol(k, RR + 22), t = mk('text', { x: lx.toFixed(1), y: (ly + 3).toFixed(1), 'text-anchor': Math.abs(lx) < 6 ? 'middle' : lx > 0 ? 'start' : 'end', 'data-go': `sys:${systemOf(AXES[k].keys[0])}` }, svg); t.textContent = AXES[k].label;
-  }
-  const poly = mk('path', { class: 'poly' }, svg), dots = AXES.map(() => mk('circle', { r: 3.5, class: 'vx' }, svg));
-  const st = { cur: Array(RN).fill(0), vel: Array(RN).fill(0), tgt: Array(RN).fill(0), raf: 0, last: 0 };
-  const draw = () => {
-    const pts = st.cur.map((b, k) => pol(k, rad(b)));
-    poly.setAttribute('d', 'M' + pts.map((p) => `${p[0].toFixed(1)} ${p[1].toFixed(1)}`).join('L') + 'Z');
-    pts.forEach((p, k) => { dots[k].setAttribute('cx', p[0].toFixed(1)); dots[k].setAttribute('cy', p[1].toFixed(1)); const b = st.cur[k]; dots[k].style.fill = b > 4 ? 'var(--alert)' : b > 2.5 ? 'var(--watch)' : 'var(--accent)'; });
-  };
-  const W = 16; // critically damped spring (no overshoot): settles in about a third of a second and can be retargeted mid-flight
-  const tick = (t) => {
-    const dt = Math.min(0.032, (t - st.last) / 1000); st.last = t; let moving = false;
-    for (let k = 0; k < RN; k++) { st.vel[k] += (W * W * (st.tgt[k] - st.cur[k]) - 2 * W * st.vel[k]) * dt; st.cur[k] += st.vel[k] * dt; if (Math.abs(st.tgt[k] - st.cur[k]) > 0.003 || Math.abs(st.vel[k]) > 0.01) moving = true; }
-    draw(); st.raf = moving ? requestAnimationFrame(tick) : 0;
-  };
-  return { aim(values, instant) {
-    st.tgt = values.map((z) => Math.max(-4, Math.min(4, z ?? 0)));
-    if (instant || reduce) { st.cur = st.tgt.slice(); st.vel.fill(0); draw(); } else if (!st.raf) { st.last = performance.now(); st.raf = requestAnimationFrame(tick); }
-  }, draw };
-}
-
 export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo, service, addService }) {
-  const radar = createRadar($('radar')); radar.draw();
-  let sig = null, replayRaf = 0, maint = [], odo = null, mpw = null, svcLog = { entries: [] }, cases = [], plan = [];
+  let maint = [], odo = null, mpw = null, svcLog = { entries: [] }, cases = [], plan = [];
   let trips = [], range = 0, an = analyze([]), cache = {}, note = '';
   try { cache = JSON.parse(localStorage.getItem('monitor.cache') || '{}'); } catch { /* private window */ }
   const visible = () => (range ? trips.filter((t) => Date.parse(t.id) > Date.now() - range * 864e5) : trips);
@@ -88,82 +53,55 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
     if (!$('sheet').hidden && stack.length) show(stack.at(-1), false); // keep an open sheet current
   }
 
-  // ---------- main console ----------
+  // ---------- main console: a sentence, one timeline, two plain lists ----------
   function render() {
     const demo = demoTrips().length > 0, action = cases.filter((c) => c.severity === 'action'), watch = cases.filter((c) => c.severity === 'watch');
     $('mTitle').textContent = !cases.length ? (trips.length || entries().length ? 'All systems nominal' : 'Standing by')
       : action.length ? `${words(action.length)} ${action.length === 1 ? 'item needs' : 'items need'} attention` : `${words(watch.length)} ${watch.length === 1 ? 'thing' : 'things'} to keep an eye on`;
     $('mSub').textContent = (demo ? 'Demo data, invented. ' : '') + (cases.length
-      ? `Likely work: ${cases.slice(0, 4).map((c) => c.repair.charAt(0).toLowerCase() + c.repair.slice(1)).join('; ')}${cases.length > 4 ? `; and ${cases.length - 4} more` : ''}.`
+      ? `${cases.slice(0, 2).map((c) => c.title).join('. ')}.${cases.length > 2 ? ` Plus ${cases.length - 2} more below.` : ''}`
       : an.ready ? `Across ${an.n} trips and your service record, nothing points to a problem.` : `${trips.length} of 10 trips toward a driving baseline. ${entries().length ? 'Service record loaded.' : 'Add your service record to track maintenance.'}`) + (note ? ` ${note}` : '');
-    const dataCases = cases.filter((c) => c.source === 'data'), svcCases = cases.filter((c) => c.source === 'record');
-    $('tele').innerHTML = [
-      ['Anomalies', dataCases.length, dataCases.length ? 'action' : '', dataCases[0] ? `case:${dataCases[0].id}` : 'archive'],
-      ['Service due', svcCases.length, svcCases.some((c) => c.severity === 'action') ? 'action' : svcCases.length ? 'watch' : '', 'service:'],
-      ['Next visit', plan[0]?.when ?? '--', plan[0]?.id === 'now' ? 'watch' : '', plan[0]?.jobs[0] ? goOf(plan[0].jobs[0].ref) : 'service:'],
-      ['Odometer', odo ? odo.miles.toLocaleString('en-US') : '--', '', 'service:'],
-    ].map(([l, v, sev, go], i) => `<button data-go="${esc(go)}"${sev ? ` data-sev="${sev}"` : ''} style="--i:${i}"><span class="kick">${l}</span><b>${esc(v)}</b></button>`).join('');
-
-    let na = 0, ns = 0;
-    $('cases').innerHTML = cases.length ? cases.slice(0, 4).map((c, i) => caseCard(c, c.source === 'data' ? `Anomaly ${String(++na).padStart(2, '0')}` : `Service ${String(++ns).padStart(2, '0')}`, i)).join('')
-      + (cases.length > 4 ? `<button class="btn link more" data-go="cases">All ${cases.length} cases</button>` : '')
-      : `<p class="note">${an.ready || entries().length ? 'No open cases. When the data or the record points to a problem, it shows here with the likely repair and how soon.' : 'Cases appear from your service record right away, and from the driving data after 10 trips.'}</p>${trips.length ? '' : '<button class="btn link more" data-act="demo">Show demo data</button>'}`;
-
-    $('plan').innerHTML = plan.length ? plan.map((v, i) => {
-      const sev = v.jobs.some((j) => j.severity === 'action') ? 'action' : v.jobs.some((j) => j.severity === 'watch') ? 'watch' : v.jobs.some((j) => j.severity === 'info') ? 'info' : 'good';
-      return `<div class="visit" data-sev="${sev}" style="--i:${i}"><span class="v-when">${esc(v.when)}</span><h3>${esc(v.title)}</h3><p>${esc(v.sub)}</p><ul class="jobs">${v.jobs.map((j) => `<li><button data-go="${esc(goOf(j.ref))}"><span class="lamp" data-sev="${j.severity}"></span>${esc(j.label)}${j.meta ? `<small>${esc(j.meta)}</small>` : ''}</button></li>`).join('')}</ul></div>`;
-    }).join('') : '<p class="note">Nothing scheduled yet. Add a service record with an odometer reading to plan visits.</p>';
-
-    $('board').innerHTML = SYSTEMS.map((s, i) => tile(s, i)).join('');
-    renderSignature();
+    $('mMeta').innerHTML = [odo ? `Odometer about ${odo.miles.toLocaleString('en-US')} mi` : null, trips.length ? `${trips.length} trips analyzed` : null, entries().length ? `${entries().length} service records` : null].filter(Boolean).map((t) => `<span>${esc(t)}</span>`).join('');
+    $('tl').innerHTML = systemsTimeline();
+    $('cases').innerHTML = cases.length ? cases.map(caseRow).join('')
+      : `<p class="note">${an.ready || entries().length ? 'No open cases. When the data or the record points to a problem, it shows here with the likely repair and how soon.' : 'Cases appear from your service record right away, and from the driving data after 10 trips.'}</p>${trips.length ? '' : '<button class="btn link" data-act="demo">Show demo data</button>'}`;
+    $('plan').innerHTML = plan.length ? plan.map((v) => `<div class="visit"><h3>${esc(v.title)}</h3><p>${esc([v.sub, v.id === 'next' && v.weeks != null ? `in about ${Math.round(v.weeks)} weeks` : null].filter(Boolean).join(', '))}</p><ul class="jobs">${v.jobs.map((j) => `<li><button data-go="${esc(goOf(j.ref))}">${j.severity === 'action' || j.severity === 'watch' ? `<span class="dot" data-sev="${j.severity}"></span>` : ''}${esc(j.label)}${j.meta ? `<small>${esc(j.meta)}</small>` : ''}</button></li>`).join('')}</ul></div>`).join('')
+      : '<p class="note">Nothing scheduled yet. Add a service record with an odometer reading to plan visits.</p>';
   }
 
   const goOf = (ref) => (ref.type === 'case' ? `case:${ref.id}` : ref.type === 'measure' ? `measure:${ref.key}` : ref.type === 'trip' ? `trip:${ref.id}` : `service:${ref.kind ?? ''}`);
-  function caseCard(c, kick, i) {
-    const kinds = [...new Set(c.evidence.map((e) => e.kind))];
-    return `<button class="case" data-sev="${c.severity}" data-go="case:${esc(c.id)}" style="--i:${i}">
-      <div class="case-top"><span class="lamp"></span><span class="kick">${esc(kick)} / ${esc(SYSTEMS.find((s) => s.id === c.system)?.label ?? '')}</span><span class="conf">Confidence ${c.confidence.toLowerCase()}</span></div>
-      <h3>${esc(c.title)}</h3><p>${esc(c.summary)}</p>
-      <dl class="facts"><div><dt>Likely repair</dt><dd>${esc(c.repair)}</dd></div><div><dt>Timeline</dt><dd>${windowText(c.window)}</dd></div><div><dt>Evidence</dt><dd>${c.evidence.length} ${c.evidence.length === 1 ? 'source' : 'sources'}</dd><small>${esc(kinds.join(', '))}</small></div></dl></button>`;
-  }
+  const SEVWORD = { action: 'Action', watch: 'Watch', info: 'Note' };
+  const caseRow = (c, i) => `<button class="crow" data-go="case:${esc(c.id)}" style="--i:${i}"><span class="cs" data-sev="${c.severity}">${SEVWORD[c.severity]}</span><span class="ct"><b>${esc(c.title)}</b><small>${esc(c.summary)}</small></span><span class="cr">${esc(c.repair)}<small>${windowText(c.window)}, ${c.confidence.toLowerCase()} confidence</small></span></button>`;
 
-  // One headline reading per system, with how it compares to expected.
-  function tileReading(s) {
-    if (s.id === 'chassis') {
-      const m = entries().filter((e) => e.measurements?.brakePad32 != null).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
-      return m ? { v: `${m.measurements.brakePad32}/32`, u: 'in pads', sub: `Measured ${fmtDay(m.date)}`, sp: '' } : { v: '--', u: '', sub: 'No measurements on record', sp: '' };
-    }
-    const meta = M.find((x) => x.key === s.metric), vals = trips.map((t) => t[s.metric]).filter((x) => x != null), mod = an.models[s.metric];
-    if (!vals.length) return { v: '--', u: '', sub: 'No driving data yet', sp: '' };
-    const r = mod?.rows.at(-1)?.resid;
-    return { v: vals.at(-1).toFixed(meta.d), u: meta.unit, sub: r != null ? `${r >= 0 ? '+' : ''}${r.toFixed(meta.d)} vs expected` : meta.label, sp: spark(vals) };
-  }
-  function tile(s, i) {
-    const st = systemStatus(s, cases, maint, an), rd = tileReading(s);
-    return `<button class="tile2" data-sev="${st.sev}" data-go="sys:${s.id}" style="--i:${i}"><span class="kick">Sys ${String(i + 1).padStart(2, '0')}</span><h3>${esc(s.label)}</h3><span class="state"><i class="lamp"></i>${STATUS[st.sev]}</span><b class="tv">${esc(rd.v)}<small>${esc(rd.u)}</small></b><small>${esc(rd.sub)}</small>${rd.sp}</button>`;
-  }
-
-  // ---------- signature ----------
-  function setIdx(i) {
-    if (!sig) return;
-    $('scrub').value = i; radar.aim(sig.values[i]);
-    $('sdate').textContent = day(sig.ids[i]);
-    const rows = AXES.map((ax, k) => ({ label: ax.label, k, z: sig.values[i][k] })).filter((r) => r.z != null && r.z > 1.5).sort((a, b) => b.z - a.z).slice(0, 3);
-    $('sread').innerHTML = rows.length ? rows.map((r, n) => `<li data-level="${r.z > 4 ? 'alert' : r.z > 2.5 ? 'watch' : 'info'}" style="--i:${n}"><span>${esc(r.label)}</span><b>+${r.z.toFixed(1)}σ</b></li>`).join('') : '<li><span>Every system is inside its normal scatter</span></li>';
-  }
-  const stopReplay = () => { cancelAnimationFrame(replayRaf); replayRaf = 0; };
-  function replay() {
-    if (!sig) return; stopReplay();
-    const n = sig.ids.length, t0 = performance.now(), dur = Math.min(7000, 240 * n);
-    const step = (t) => { const p = Math.min(1, (t - t0) / dur), e = 1 - (1 - p) ** 2; setIdx(Math.round(e * (n - 1))); replayRaf = p < 1 ? requestAnimationFrame(step) : 0; };
-    replayRaf = requestAnimationFrame(step);
-  }
-  function renderSignature() {
-    stopReplay(); sig = signature(an, trips);
-    const has = !!sig && sig.ids.length > 1;
-    $('scrub').disabled = $('play').disabled = !has; $('scrub').max = has ? sig.ids.length - 1 : 0;
-    $('ticks').innerHTML = has ? an.items.filter((i) => i.cp != null).map((i) => { const k = sig.ids.findIndex((id) => id >= i.since); return `<i class="tick" title="${esc(i.label)} changed" style="left:${((k / (sig.ids.length - 1)) * 100).toFixed(1)}%"></i>`; }).join('') : '';
-    if (has) setIdx(sig.ids.length - 1); else { radar.aim(Array(RN).fill(0), true); $('sdate').textContent = ''; $('sread').innerHTML = '<li><span>The signature appears after 10 trips</span></li>'; }
+  // Lanes per subsystem: the past 12 weeks of trips (colored only where a trip ran outside normal), Now, then 26 weeks of projected work.
+  const PAST = 12, FUT = 26, WEEK = 7 * 864e5;
+  const AXMAP = { trans: ['Transmission'], cooling: ['Coolant peak', 'Warm-up'], electrical: ['Battery', 'Charging'], fuel: ['Fuel trim', 'Economy'], engine: ['Idle'], chassis: [] };
+  function systemsTimeline() {
+    const now = Date.now(), t0 = now - PAST * WEEK, span = (PAST + FUT) * WEEK, pct = (t) => ((t - t0) / span) * 100, xs = (t) => `${pct(t).toFixed(2)}%`, nowX = xs(now);
+    const ticks = []; const m = new Date(t0); m.setDate(1); m.setHours(12, 0, 0, 0); m.setMonth(m.getMonth() + 1);
+    for (; m.getTime() < now + FUT * WEEK; m.setMonth(m.getMonth() + 1)) if (Math.abs(m.getTime() - now) > 1.6 * WEEK) ticks.push(m.getTime());
+    const sig = signature(an, trips), idx = new Map((sig?.ids ?? []).map((id, k) => [id, k]));
+    const rows = SYSTEMS.map((s, i) => {
+      const st = systemStatus(s, cases, maint, an), axes = AXMAP[s.id].map((l) => AXES.findIndex((a) => a.label === l));
+      const pastTrips = s.models.length ? trips.filter((t) => Date.parse(t.id) >= t0) : [];
+      const marks = pastTrips.map((t) => {
+        const k = idx.get(t.id), z = k == null ? null : Math.max(...axes.map((a) => sig.values[k][a] ?? -9));
+        const sev = z > 4 ? 'action' : z > 2.5 ? 'watch' : '';
+        return `<button class="mk"${sev ? ` data-sev="${sev}"` : ''} style="left:${xs(Date.parse(t.id))}" data-go="trip:${esc(t.id)}" title="${esc(day(t.id))}${z != null ? `, ${z >= 0 ? '+' : ''}${z.toFixed(1)}σ from normal` : ''}"><i></i></button>`;
+      }).join('');
+      const hist = entries().filter((e) => e.items?.some((k) => s.kinds.includes(k)) && Date.parse(e.date) >= t0).map((e) => `<button class="mk svc" style="left:${xs(Date.parse(e.date + 'T12:00:00Z'))}" data-go="service:${esc(e.items.find((k) => s.kinds.includes(k)))}" title="${esc(e.title)}, ${esc(fmtDay(e.date))}"><i></i></button>`).join('');
+      const mine = cases.filter((c) => c.system === s.id), caseKinds = new Set(mine.map((c) => c.kind).filter(Boolean));
+      const future = mine.map((c) => {
+        if (c.window[1] <= 0) return `<button class="od" data-sev="${c.severity}" style="left:${nowX}" data-go="case:${esc(c.id)}" title="${esc(c.title)}"></button><span class="wl" style="left:calc(${nowX} + 8px)">${esc(c.repair)}, now</span>`;
+        const a = pct(now + Math.max(0, c.window[0]) * WEEK), b = pct(now + Math.min(FUT, c.window[1]) * WEEK);
+        return `<button class="win2" data-sev="${c.severity}" style="left:${a.toFixed(2)}%;width:${(b - a).toFixed(2)}%" data-go="case:${esc(c.id)}" title="${esc(c.title)}"></button><span class="wl" style="left:calc(${a.toFixed(2)}% + 2px)">${esc(c.repair)}</span>`;
+      }).join('');
+      const sched = maint.filter((x) => s.kinds.includes(x.kind) && (x.status === 'soon' || x.status === 'ok') && x.eta != null && x.eta <= FUT && !caseKinds.has(x.kind))
+        .map((x) => `<button class="sched" style="left:${xs(now + x.eta * WEEK)}" data-go="service:${x.kind}" title="${esc(x.label)}: ${esc(x.text)}"></button>`).join('');
+      const word = st.sev === 'nominal' ? 'Nominal' : STATUS[st.sev];
+      return `<div class="tl-row" style="--i:${i}"><button class="tl-name" data-go="sys:${s.id}"><b>${esc(s.label)}</b><small${st.sev === 'nominal' || st.sev === 'nodata' ? '' : ` data-sev="${st.sev}"`}>${word}</small></button><div class="tl-track"><i class="past" style="width:${nowX}"></i><i class="base"></i>${marks}${hist}${sched}${future}<i class="nowline" style="left:${nowX}"></i></div></div>`;
+    }).join('');
+    return `<div class="tl-axis"><div></div><div class="ax">${ticks.map((t) => `<span style="left:${xs(t)}">${new Date(t).toLocaleDateString('en-US', { month: 'short' })}</span>`).join('')}<span class="now" style="left:${nowX}">Now</span></div></div>${rows}`;
   }
 
   // ---------- drill-down sheet: a stack of views, Back walks up it ----------
@@ -224,7 +162,7 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
   function systemView(s) {
     return { kick: 'Subsystem', title: s.label, render(b) {
       const st = systemStatus(s, cases, maint, an), sched = maint.filter((m) => s.kinds.includes(m.kind)), hist = entries().filter((e) => e.items?.some((k) => s.kinds.includes(k)));
-      b.innerHTML = `<p class="lead"><span class="state" data-sev="${st.sev}" style="display:inline-flex"><i class="lamp"></i>${STATUS[st.sev]}</span></p>
+      b.innerHTML = `<p class="lead"><span class="state" data-sev="${st.sev}">${STATUS[st.sev]}</span></p>
         ${st.cases.length ? `<h4 class="sh">Open cases</h4>${evRows(st.cases.map((c) => ({ kind: c.severity, text: `${c.title}. Likely repair: ${c.repair}.`, ref: { type: 'case', id: c.id } })))}` : ''}
         ${s.models.length ? `<h4 class="sh">Measurements</h4><div class="mtable">${s.models.map((k) => mrow(M.find((m) => m.key === k))).join('') || '<p class="note">No driving data yet.</p>'}</div>` : ''}
         ${sched.length ? `<h4 class="sh">Schedule</h4>${evRows(sched.map((m) => ({ kind: m.status === 'conditional' ? 'schedule' : m.status, text: `${m.label}. ${m.text}`, ref: { type: 'service', kind: m.kind } })))}` : ''}
@@ -290,7 +228,7 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
   }
 
   function casesView() {
-    return { kick: 'Diagnosis', title: `${cases.length} open cases`, render(b) { b.innerHTML = `<div class="cases">${cases.map((c, i) => caseCard(c, c.source === 'data' ? 'Anomaly' : 'Service', i)).join('')}</div>`; } };
+    return { kick: 'Diagnosis', title: `${cases.length} open cases`, render(b) { b.innerHTML = `<div>${cases.map(caseRow).join('')}</div>`; } };
   }
 
   function mrow(m, rows = visible()) {
@@ -361,8 +299,6 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
     await addService(entry); await refresh();
   };
 
-  $('scrub').oninput = (e) => { stopReplay(); setIdx(Number(e.target.value)); };
-  $('play').onclick = replay;
   $('demoData').onclick = async () => { toggleDemo(); await refresh(); $('demoData').textContent = demoTrips().length ? 'Hide demo data' : 'Show demo data'; };
   $('export').onclick = () => {
     const cols = ['id', ...STATS.map((s) => s[0]), 'alerts'];
