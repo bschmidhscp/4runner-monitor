@@ -82,7 +82,8 @@ export function buildCases({ an, maint, entries = [], odo = null, now = Date.now
       why: 'Projected from the trend across recent trips. The range is the uncertainty.', evidence: [{ kind: 'projection', text: p.detail, ref: { type: 'measure', key: p.key } }, ...recordEvidence([p.key], entries, maint, odo)], keys: [p.key] });
   }
   // 3. Service the record and the schedule say is due.
-  for (const m of maint) if (m.status === 'overdue' || m.status === 'unknown') out.push(serviceCase(m, entries, odo, now));
+  // "not on record" only means something once there is a record to look in
+  for (const m of maint) if (m.status === 'overdue' || (m.status === 'unknown' && entries.length)) out.push(serviceCase(m, entries, odo, now));
   // 4. What only the record can tell: battery age, before the voltage shows anything.
   if (!last(entries, 'battery') && !covered.has('keyOnVolts') && entries.length) {
     const years = Math.floor((now - Date.UTC(2020, 0, 1)) / (365.25 * DAY));

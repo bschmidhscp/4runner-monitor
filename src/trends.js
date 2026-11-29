@@ -107,7 +107,7 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
     let na = 0, ns = 0;
     $('cases').innerHTML = cases.length ? cases.slice(0, 4).map((c, i) => caseCard(c, c.source === 'data' ? `Anomaly ${String(++na).padStart(2, '0')}` : `Service ${String(++ns).padStart(2, '0')}`, i)).join('')
       + (cases.length > 4 ? `<button class="btn link more" data-go="cases">All ${cases.length} cases</button>` : '')
-      : `<p class="note">${an.ready || entries().length ? 'No open cases. When the data or the record points to a problem, it shows here with the likely repair and how soon.' : 'Cases appear from your service record right away, and from the driving data after 10 trips.'}</p>`;
+      : `<p class="note">${an.ready || entries().length ? 'No open cases. When the data or the record points to a problem, it shows here with the likely repair and how soon.' : 'Cases appear from your service record right away, and from the driving data after 10 trips.'}</p>${trips.length ? '' : '<button class="btn link more" data-act="demo">Show demo data</button>'}`;
 
     $('plan').innerHTML = plan.length ? plan.map((v, i) => {
       const sev = v.jobs.some((j) => j.severity === 'action') ? 'action' : v.jobs.some((j) => j.severity === 'watch') ? 'watch' : v.jobs.some((j) => j.severity === 'info') ? 'info' : 'good';
@@ -189,6 +189,7 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
     if (!t || !(t.closest('#trends') || t.closest('#sheet'))) return;
     e.preventDefault(); go(t.getAttribute('data-go'));
   });
+  $('cases').addEventListener('click', (e) => { if (e.target.closest('[data-act=demo]')) $('demoData').click(); });
   function go(spec) {
     const [type, ...rest] = spec.split(':'), arg = rest.join(':');
     if (type === 'case') { const c = cases.find((x) => x.id === arg); if (c) show(caseView(c)); }
@@ -362,7 +363,7 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
 
   $('scrub').oninput = (e) => { stopReplay(); setIdx(Number(e.target.value)); };
   $('play').onclick = replay;
-  $('demo').onclick = async () => { toggleDemo(); await refresh(); $('demo').textContent = demoTrips().length ? 'Hide demo data' : 'Show demo data'; };
+  $('demoData').onclick = async () => { toggleDemo(); await refresh(); $('demoData').textContent = demoTrips().length ? 'Hide demo data' : 'Show demo data'; };
   $('export').onclick = () => {
     const cols = ['id', ...STATS.map((s) => s[0]), 'alerts'];
     const csv = [cols.join(','), ...trips.map((t) => cols.map((c) => (c === 'alerts' ? `"${t.alerts.join(' ')}"` : t[c] ?? '')).join(','))].join('\n');

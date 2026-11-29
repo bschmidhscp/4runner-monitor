@@ -315,7 +315,7 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
             <ul id="sread" class="sread"></ul>
           </figure></div>
   </section>
-  <footer class="mc-foot"><button class="btn link" data-go="archive">Telemetry archive</button><button class="btn link" data-go="service:">Service record</button><button id="demo" class="btn link">Show demo data</button><button id="export" class="btn link">Export CSV</button></footer>
+  <footer class="mc-foot"><button class="btn link" data-go="archive">Telemetry archive</button><button class="btn link" data-go="service:">Service record</button><button id="demoData" class="btn link">Show demo data</button><button id="export" class="btn link">Export CSV</button></footer>
 </section>
 
 <div id="sheet" class="sheet" hidden>
@@ -344,7 +344,7 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 <script>addEventListener('error', (e) => { const m = document.getElementById('bootMsg'); if (m) m.textContent = `The app could not start: ${e.message || 'a script failed to load'}. Reload the page.`; });</script>
 <script src="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.iife.min.js"></script>
 <!-- Versioned module URLs: bump v on each deploy so cached files can never mix across versions. -->
-<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=20261129h","./src/pids.js":"./src/pids.js?v=20261129h","./src/alerts.js":"./src/alerts.js?v=20261129h","./src/obd.js":"./src/obd.js?v=20261129h","./src/store.js":"./src/store.js?v=20261129h","./src/sync.js":"./src/sync.js?v=20261129h","./src/sim.js":"./src/sim.js?v=20261129h","./src/trip.js":"./src/trip.js?v=20261129h","./src/analysis.js":"./src/analysis.js?v=20261129h","./src/maintenance.js":"./src/maintenance.js?v=20261129h","./src/diagnose.js":"./src/diagnose.js?v=20261129h","./src/insights.js":"./src/insights.js?v=20261129h","./src/trends.js":"./src/trends.js?v=20261129h","./src/rules.js":"./src/rules.js?v=20261129h"}}</script>
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=20261129j","./src/pids.js":"./src/pids.js?v=20261129j","./src/alerts.js":"./src/alerts.js?v=20261129j","./src/obd.js":"./src/obd.js?v=20261129j","./src/store.js":"./src/store.js?v=20261129j","./src/sync.js":"./src/sync.js?v=20261129j","./src/sim.js":"./src/sim.js?v=20261129j","./src/trip.js":"./src/trip.js?v=20261129j","./src/analysis.js":"./src/analysis.js?v=20261129j","./src/maintenance.js":"./src/maintenance.js?v=20261129j","./src/diagnose.js":"./src/diagnose.js?v=20261129j","./src/insights.js":"./src/insights.js?v=20261129j","./src/trends.js":"./src/trends.js?v=20261129j","./src/rules.js":"./src/rules.js?v=20261129j"}}</script>
 <script type="module">import './src/app.js';</script>
 </body>
 </html>

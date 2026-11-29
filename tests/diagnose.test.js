@@ -46,3 +46,7 @@ test('system status follows its worst case', () => {
   assert.equal(systemStatus(SYSTEMS.find((s) => s.id === 'trans'), cases, maint, an).sev, 'action');
   assert.equal(systemStatus(SYSTEMS.find((s) => s.id === 'cooling'), cases, maint, an).sev, 'nominal');
 });
+test('an empty record raises no "not on record" cases', () => {
+  const empty = buildCases({ an: analyze([]), maint: schedule([], null, NOW, null), entries: [], odo: null, now: NOW });
+  assert.deepEqual(empty, []);
+});
