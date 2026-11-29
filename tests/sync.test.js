@@ -78,7 +78,7 @@ test('service log round-trips through the private repo, including non-ASCII note
     return stored ? { ok: true, status: 200, json: async () => ({ content: stored.content, sha: 'new' }) } : { ok: false, status: 404 };
   };
   assert.deepEqual(await loadService(cfg, f), { log: null, sha: null });
-  const log = { entries: [{ id: 'a', date: '2024-10-07', notes: 'Rotor 1.255 in, 0W-20 °' }] };
+  const log = { entries: [{ id: 'a', date: '2023-03-14', notes: 'Rotor 1.300 in, 0W-20 °' }] };
   assert.equal(await saveService(cfg, log, null, f), 'new');
   assert.deepEqual((await loadService(cfg, f)).log, log);
 });
