@@ -9,9 +9,10 @@ Live OBD-II gauges, alerts, trip logging and trend/drift analysis for a 2020 Toy
 4. In the app: Settings → enter your GitHub username and the token → Save. The token stays in this device's localStorage only. Repeat on the Mac to see trends there.
 
 ## Using it
-- **Drive** tab: Connect (pairs the CX), phone on the dash, screen stays on. Alerts show as a banner with a chime; tap OK to acknowledge. A trip ends when the adapter disconnects (ignition off) or you tap End trip; it then uploads to `4runner-data` (queued and retried if there is no signal).
-- **Demo**: add `?demo=1` to the URL, optionally `&faults=atf-hot,charging-low,lean-b1,dtc&speed=60`. Demo trips are never stored or uploaded.
-- **Trends** tab: health report, one chart per drift metric (shaded band = earlier average ± drift limit), trip list. Drift needs 15+ trips.
+- **Drive** (phone): not a copy of the dash. It turns the readings into conclusions: one headline ("Everything looks normal" or the most important problem), then plain-language findings with what to do. Examples: ATF projected to hit its limit in N minutes, fuel trims interpreted per bank (leak vs MAF vs fuel pressure), warm-up pace against your usual, charging health, estimated mpg, trouble codes explained. Urgent alerts also show a banner and a repeating chime until you tap Got it.
+- **Trips are automatic.** A trip starts when the adapter connects and ends 45 s after the engine stops or when the adapter drops. It then shows a debrief and uploads to `4runner-data` (queued and retried without signal). Bluefy needs one tap on Connect per drive unless it remembers the adapter, in which case the page reconnects by itself.
+- **Trends** (best on the Mac): debrief of the latest trip, slow changes per month, a chart of any measurement with the normal band and alert limits, a per-trip drill-down with synced second-by-second charts, "typical" comparisons and CSV export. Highway ATF is compared against outside air so seasons don't look like drift. Drift needs 15+ trips.
+- **Demo**: add `?demo=1`, optionally `&faults=atf-hot,charging-low,lean-b1,dtc&speed=60&history=1`. Demo data is never stored or uploaded.
 
 ## Calibration (first time with the truck)
 The Toyota ATF temperature request (`7E1` / `2182`) and its formula are unverified. A small debug line on the Drive screen shows the raw ATF reply. Compare ATF, coolant and voltage with OBD Fusion side by side, fix the formula in `src/pids.js`, then take a real drive and confirm the trip lands in `4runner-data`. The CX's BLE service list in `src/obd.js` is also a guess until first pairing.

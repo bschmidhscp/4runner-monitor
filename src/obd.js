@@ -36,8 +36,13 @@ export function createLinkFromChars(writeChar, notifyChar, { timeoutMs = 2000 } 
   return link;
 }
 
-export async function connectCx() {
-  const device = await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'OBDLink' }], optionalServices: SERVICES });
+// Previously paired CX, if the browser can list it (lets the page reconnect without the picker).
+export async function knownCx() {
+  try { return (await navigator.bluetooth.getDevices()).find((d) => d.name?.startsWith('OBDLink')) ?? null; } catch { return null; }
+}
+
+export async function connectCx(known) {
+  const device = known || await navigator.bluetooth.requestDevice({ filters: [{ namePrefix: 'OBDLink' }], optionalServices: SERVICES });
   const server = await device.gatt.connect();
   let write, notify;
   for (const svc of await server.getPrimaryServices()) {

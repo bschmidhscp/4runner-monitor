@@ -43,12 +43,20 @@ export const ALERT_RULES = [
 
 // Drift = mean of last 10 trips vs mean of all earlier, needs 15+ trips. limit is points/units, or a fraction of baseline when relative.
 // dir: 'up' flags only increases, 'down' only drops, omitted flags both.
-const trimDrift = (metric, label) => ({ metric, label, limit: 4, hint: 'Fuel trim is creeping; check for vacuum leaks, dirty MAF or O2 sensors.' });
+const trimDrift = (metric, label) => ({ metric, label, unit: '%', limit: 4, hint: 'Fuel trim is creeping; check for vacuum leaks, dirty MAF or O2 sensors.' });
 export const DRIFT_RULES = [
   trimDrift('idleTrimB1', 'Bank 1 idle fuel trim'), trimDrift('idleTrimB2', 'Bank 2 idle fuel trim'),
   trimDrift('cruiseTrimB1', 'Bank 1 cruise fuel trim'), trimDrift('cruiseTrimB2', 'Bank 2 cruise fuel trim'),
-  { metric: 'avgAtfF', label: 'Average transmission fluid temp', limit: 10, hint: 'Running hotter or cooler than usual; check ATF level/condition and cooler.' },
-  { metric: 'keyOnVolts', label: 'Key-on battery voltage', limit: 0.2, dir: 'down', hint: 'Battery resting voltage sagging; test the battery.' },
-  { metric: 'peakCoolantF', label: 'Peak coolant temp', limit: 8, hint: 'Running hotter; check coolant level, water pump, thermostat.' },
-  { metric: 'warmupMin', label: 'Warm-up time', limit: 0.25, relative: true, dir: 'up', hint: 'Slower to warm up; thermostat may be stuck open.' },
+  { metric: 'cruiseAtfDeltaF', label: 'Highway transmission fluid temp above outside air', unit: '°F', limit: 8, hint: 'Running hotter for the same conditions; check ATF level and condition and the cooler.' },
+  { metric: 'keyOnVolts', label: 'Key-on battery voltage', unit: 'V', limit: 0.2, dir: 'down', hint: 'Battery resting voltage sagging; test the battery.' },
+  { metric: 'peakCoolantF', label: 'Peak coolant temp', unit: '°F', limit: 8, hint: 'Running hotter; check coolant level, water pump, thermostat.' },
+  { metric: 'warmupMin', label: 'Warm-up time', unit: ' min', limit: 0.25, relative: true, dir: 'up', hint: 'Slower to warm up; thermostat may be stuck open.' },
 ];
+
+// Reference lines drawn on trend charts (same numbers as the alert rules above).
+export const LIMITS = {
+  peakAtfF: [{ v: 220, level: 'watch' }, { v: 230, level: 'alert' }],
+  peakCoolantF: [{ v: 215, level: 'watch' }, { v: 225, level: 'alert' }],
+  keyOnVolts: [{ v: 12.4, level: 'watch' }, { v: 12.2, level: 'alert' }],
+  avgChargeVolts: [{ v: 13.6, level: 'watch' }, { v: 14.8, level: 'alert' }],
+};

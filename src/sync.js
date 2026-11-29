@@ -26,14 +26,24 @@ export async function uploadPending(store, cfg, fetchFn = fetch) {
   return { uploaded, failed };
 }
 
-// shortcut: downloads every trip file (with samples) each time, add a summaries index file when this gets slow (100+ trips).
-export async function fetchSummaries(cfg, fetchFn = fetch) {
+// cache maps file sha -> summary, so only new or changed trip files are downloaded.
+export async function fetchSummaries(cfg, fetchFn = fetch, cache = {}) {
   const list = await fetchFn(api(cfg), { headers: headers(cfg) });
   if (!list.ok) throw new Error(`GitHub ${list.status}`);
   const out = [];
   for (const f of (await list.json()).filter((x) => x.name.endsWith('.json'))) {
-    const r = await fetchFn(f.url, { headers: headers(cfg, { Accept: 'application/vnd.github.raw+json' }) });
-    if (r.ok) out.push((await r.json()).summary);
+    if (!cache[f.sha]) {
+      const r = await fetchFn(f.url, { headers: headers(cfg, { Accept: 'application/vnd.github.raw+json' }) });
+      if (!r.ok) continue;
+      cache[f.sha] = (await r.json()).summary;
+    }
+    out.push(cache[f.sha]);
   }
   return out;
+}
+
+export async function fetchTrip(cfg, id, fetchFn = fetch) {
+  const r = await fetchFn(`${api(cfg)}/${id}.json`, { headers: headers(cfg, { Accept: 'application/vnd.github.raw+json' }) });
+  if (!r.ok) throw new Error(`GitHub ${r.status}`);
+  return r.json();
 }

@@ -10,8 +10,13 @@ export function summarizeTrip(samples, alertsSeen) {
   const trim = (b, keep) => mean(samples.filter((s) => s[`stft${b}`] != null && s[`ltft${b}`] != null && keep(s)).map(trimSum(b)));
   const started = samples.findIndex((s) => s.rpm > 400);
   const hot = samples.find((s) => s.coolantF >= 190);
-  let miles = 0;
-  for (let i = 1; i < samples.length; i++) miles += ((samples[i - 1].mph ?? 0) * (samples[i].t - samples[i - 1].t)) / 3600000;
+  let miles = 0, mafMiles = 0, gallons = 0;
+  for (let i = 1; i < samples.length; i++) {
+    const dh = (samples[i].t - samples[i - 1].t) / 3600000, mi = (samples[i - 1].mph ?? 0) * dh;
+    miles += mi;
+    if (samples[i - 1].maf != null) { mafMiles += mi; gallons += (samples[i - 1].maf * dh * 3600) / (14.7 * 2819); } // air g/s / 14.7 = fuel g/s; 2819 g per gallon
+  }
+  const delta = samples.filter((s) => cruise(s) && s.atfF != null && s.iatF != null).map((s) => s.atfF - s.iatF);
   return {
     id: new Date(t0).toISOString(), start: t0, end: samples.at(-1).t, miles: Math.round(miles * 100) / 100,
     keyOnVolts: mean(nums(started < 0 ? samples : samples.slice(0, started), 'volts')),
@@ -19,12 +24,10 @@ export function summarizeTrip(samples, alertsSeen) {
     warmupMin: hot ? Math.round(((hot.t - t0) / 60000) * 10) / 10 : null,
     peakCoolantF: max(nums(samples, 'coolantF')), peakAtfF: max(nums(samples, 'atfF')), avgAtfF: mean(nums(samples, 'atfF')),
     idleTrimB1: trim(1, idle), idleTrimB2: trim(2, idle), cruiseTrimB1: trim(1, cruise), cruiseTrimB2: trim(2, cruise),
-    warmIdleRpm: mean(nums(samples, 'rpm', idle)),
+    warmIdleRpm: mean(nums(samples, 'rpm', idle)), avgIatF: mean(nums(samples, 'iatF')),
+    // highway-speed ATF minus outside air: comparable across seasons and trip types
+    cruiseAtfDeltaF: mean(delta), mpg: gallons > 0.01 && mafMiles > 0.5 ? Math.round((mafMiles / gallons) * 10) / 10 : null,
     alerts: [...new Set(alertsSeen.map((a) => a.id))],
   };
 }
 
-export function healthReport(summary, drift) {
-  const lines = [...summary.alerts.map((id) => `Alert during trip: ${id}`), ...drift.map((d) => d.message)];
-  return { ok: !lines.length, lines: lines.length ? lines : ['All normal.'] };
-}

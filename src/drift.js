@@ -11,9 +11,9 @@ export function detectDrift(summaries, rules = DRIFT_RULES) {
     const recent = mean(v.slice(-10)), baseline = mean(v.slice(0, -10));
     const gap = recent - baseline, limit = r.relative ? r.limit * Math.abs(baseline) : r.limit;
     if (Math.abs(gap) <= limit || (r.dir === 'up' && gap < 0) || (r.dir === 'down' && gap > 0)) continue;
-    const f = (x) => Math.round(x * 100) / 100;
+    const f = (x) => Math.round(x * 10) / 10;
     flags.push({ metric: r.metric, recent: f(recent), baseline: f(baseline),
-      message: `${r.label} drifted from ${f(baseline)} to ${f(recent)}. ${r.hint}` });
+      message: `${r.label} drifted from ${f(baseline)}${r.unit} to ${f(recent)}${r.unit}. ${r.hint}` });
   }
   return flags;
 }

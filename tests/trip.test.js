@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeTrip, healthReport } from '../src/trip.js';
+import { summarizeTrip } from '../src/trip.js';
 import { simulateDrive } from '../src/sim.js';
 
 test('summary of sim drive', () => {
@@ -16,12 +16,8 @@ test('summary tolerates nulls', () => {
   assert.equal(s.avgAtfF, null);
   assert.equal(s.peakAtfF, null);
 });
-test('health report all normal', () => {
-  const r = healthReport(summarizeTrip(simulateDrive({ durationS: 300 }), []), []);
-  assert.equal(r.ok, true);
-});
-test('health report lists alerts and drift', () => {
-  const r = healthReport({ alerts: ['atf-alert'] }, [{ message: 'ATF running hotter' }]);
-  assert.equal(r.ok, false);
-  assert.equal(r.lines.length, 2);
+test('summary has ambient-normalized ATF and mpg', () => {
+  const s = summarizeTrip(simulateDrive({ durationS: 1200 }), []);
+  assert.ok(s.cruiseAtfDeltaF > 100 && s.cruiseAtfDeltaF < 130);
+  assert.ok(s.mpg > 10 && s.mpg < 40);
 });

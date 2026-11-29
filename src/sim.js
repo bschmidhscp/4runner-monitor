@@ -9,7 +9,7 @@ export function simulateDrive({ durationS = 900, faults = [] } = {}) {
     const mph = p < 120 || p >= 540 ? 0 : p < 300 ? Math.max(0, 25 + 15 * Math.sin(p / 15)) : 62;
     const s = {
       t: i * 1000, coolantF, atfF, rpm: !on ? 0 : mph === 0 ? (coolantF < 170 ? 1100 : 750) : 1200 + mph * 25,
-      mph, load: on ? 20 + mph / 3 : 0, throttle: 14 + mph / 5, iatF: 75, maf: on ? 4 + mph / 8 : 0,
+      mph, load: on ? 20 + mph / 3 : 0, throttle: 14 + mph / 5, iatF: 75, maf: on ? 3 + mph * 0.45 : 0,
       stft1: 2 * Math.sin(i / 7), ltft1: 1.5, stft2: 2 * Math.cos(i / 9), ltft2: 1,
       volts: on ? 14.1 : 12.6, closedLoop: on && i >= 90, mil: false, dtcs: [],
     };

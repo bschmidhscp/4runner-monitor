@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { closeTrip, uploadPending, fetchSummaries } from '../src/sync.js';
+import { closeTrip, uploadPending, fetchSummaries, fetchTrip } from '../src/sync.js';
 import { simulateDrive } from '../src/sim.js';
 
 function memStore() {
@@ -56,4 +56,17 @@ test('fetchSummaries reads each trip file', async () => {
     ? { ok: true, json: async () => [{ name: 'a.json', url: 'u-a' }] }
     : { ok: true, json: async () => ({ summary: { id: 'a' }, samples: [] }) };
   assert.deepEqual(await fetchSummaries(cfg, f), [{ id: 'a' }]);
+});
+test('fetchSummaries skips files already cached by sha', async () => {
+  let gets = 0;
+  const f = async (url) => url.endsWith('/trips')
+    ? { ok: true, json: async () => [{ name: 'a.json', url: 'u-a', sha: 's1' }] }
+    : (gets++, { ok: true, json: async () => ({ summary: { id: 'a' } }) });
+  const cache = {};
+  await fetchSummaries(cfg, f, cache); await fetchSummaries(cfg, f, cache);
+  assert.equal(gets, 1);
+});
+test('fetchTrip returns summary and samples', async () => {
+  const t = await fetchTrip(cfg, 'T1', async (url) => ({ ok: url.endsWith('/trips/T1.json'), json: async () => ({ summary: {}, samples: [1] }) }));
+  assert.deepEqual(t.samples, [1]);
 });
