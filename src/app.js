@@ -37,8 +37,9 @@ function showAlerts(active, st) {
   st.top = top;
   for (const a of fresh) if (!st.chimed.has(a.id)) { st.chimed.add(a.id); chime(); }
   for (const id of [...st.chimed]) if (!active.some((a) => a.id === id)) st.chimed.delete(id);
-  clearInterval(chimeTimer);
-  if (top && top.level !== 'watch') chimeTimer = setInterval(chime, 2000); // repeats until acknowledged
+  const loud = top && top.level !== 'watch';
+  if (loud && !chimeTimer) chimeTimer = setInterval(chime, 2000); // repeats until acknowledged
+  if (!loud && chimeTimer) { clearInterval(chimeTimer); chimeTimer = null; }
   for (const [pre, g] of Object.entries(GAUGE_OF)) {
     const lv = active.filter((a) => a.id.startsWith(pre)).map((a) => LEVELS.indexOf(a.level));
     $(`g-${g}`).dataset.level = lv.length ? LEVELS[Math.max(...lv)] : '';
@@ -75,7 +76,7 @@ function onSample(r, s) {
 
 async function endTrip() {
   const r = run; if (!r || r.stop) return;
-  r.stop = true; run = null; clearInterval(chimeTimer);
+  r.stop = true; run = null; clearInterval(chimeTimer); chimeTimer = null;
   $('banner').classList.add('hidden'); $('end').classList.add('hidden'); $('connect').classList.remove('hidden'); $('demo').classList.remove('hidden');
   link?.close(); link = null;
   const seen = [...r.seen.values()];
