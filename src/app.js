@@ -215,14 +215,18 @@ function fakeHistory() {
     return { ...base, id: new Date(Date.now() - (28 - i) * 3 * 864e5).toISOString(), startIatF: iat, avgIatF: iat + 3, cruiseLoad: load, cruiseMph: 62, avgMph: 38 + j(i, 4), stopFrac: 0.18 + j(i, 0.04),
       warmupMin: 6 + (70 - iat) * 0.08 + j(i, 0.15), peakCoolantF: 192 + (iat - 70) * 0.05 + j(i, 1), cruiseAtfDeltaF: 95 + 0.8 * (load - 50) + (i >= 18 ? 11 : 0) + j(i, 1.2),
       avgAtfF: 175 + (i >= 18 ? 11 : 0) + j(i, 2), peakAtfF: 198 + (i >= 18 ? 11 : 0) + j(i, 2), keyOnVolts: 12.68 - (i > 10 ? (i - 10) * 0.009 : 0) - (70 - iat) * 0.002 + j(i, 0.01),
-      avgChargeVolts: 14.1 + (70 - iat) * 0.004 + j(i, 0.03), mpg: 21 + j(i, 0.6), idleTrimB1: 1.2 + j(i, 0.4), idleTrimB2: 0.9 + j(i, 0.4), cruiseTrimB1: 1.4 + j(i, 0.4), cruiseTrimB2: 1 + j(i, 0.4), warmIdleRpm: 750 + j(i, 12), alerts: [] };
+      demoAtf: i >= 18 ? 11 : 0, avgChargeVolts: 14.1 + (70 - iat) * 0.004 + j(i, 0.03), mpg: 21 + j(i, 0.6), idleTrimB1: 1.2 + j(i, 0.4), idleTrimB2: 0.9 + j(i, 0.4), cruiseTrimB1: 1.4 + j(i, 0.4), cruiseTrimB2: 1 + j(i, 0.4), warmIdleRpm: 750 + j(i, 12), alerts: [] };
   });
 }
+
+// A demo trip's second-by-second data: the simulator, with the transmission running hotter after the step.
+const demoSamples = (id) => { const t = demoTrips.find((x) => x.id === id); return t ? simulateDrive({ durationS: 1200 }).map((s) => ({ ...s, atfF: s.atfF == null ? null : s.atfF + t.demoAtf })) : null; };
+function toggleDemo() { if (demoTrips.length) demoTrips = []; else fakeHistory(); return demoTrips.length > 0; }
 
 (async () => {
   $('boot').remove(); $('idle').classList.remove('hidden');
   store = await openStore();
-  trends = initTrends({ store, loadCfg, demoTrips: () => demoTrips });
+  trends = initTrends({ store, loadCfg, demoTrips: () => demoTrips, demoSamples, toggleDemo });
   if (DEMO && q.has('history')) fakeHistory();
   for (const id of await store.orphanTripIds()) await closeTrip(store, id, []); // tab died mid-drive: summarize what was saved
   uploadNow();

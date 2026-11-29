@@ -149,7 +149,7 @@ dialog input { width:100%; padding:12px 14px; margin:8px 0 20px; background:#2c2
 </section>
 
 <section id="trends" class="hidden">
-  <div class="thead"><h1>Trends</h1><div class="tools"><div id="range" class="seg"><button data-d="30">30 days</button><button data-d="90" class="on">90 days</button><button data-d="0">All</button></div><button id="export" class="btn link">Export</button></div></div>
+  <div class="thead"><h1>Trends</h1><div class="tools"><div id="range" class="seg"><button data-d="30">30 days</button><button data-d="90" class="on">90 days</button><button data-d="0">All</button></div><button id="demo" class="btn link">Show demo data</button><button id="export" class="btn link">Export</button></div></div>
   <div class="tgrid">
     <div class="tmain">
       <div id="find"></div>
@@ -175,7 +175,7 @@ dialog input { width:100%; padding:12px 14px; margin:8px 0 20px; background:#2c2
 <script>addEventListener('error', (e) => { const m = document.getElementById('bootMsg'); if (m) m.textContent = `The app could not start: ${e.message || 'a script failed to load'}. Reload the page.`; });</script>
 <script src="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.iife.min.js"></script>
 <!-- Versioned module URLs: bump v on each deploy so cached files can never mix across versions. -->
-<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=20261129c","./src/pids.js":"./src/pids.js?v=20261129c","./src/alerts.js":"./src/alerts.js?v=20261129c","./src/obd.js":"./src/obd.js?v=20261129c","./src/store.js":"./src/store.js?v=20261129c","./src/sync.js":"./src/sync.js?v=20261129c","./src/sim.js":"./src/sim.js?v=20261129c","./src/trip.js":"./src/trip.js?v=20261129c","./src/analysis.js":"./src/analysis.js?v=20261129c","./src/insights.js":"./src/insights.js?v=20261129c","./src/trends.js":"./src/trends.js?v=20261129c","./src/rules.js":"./src/rules.js?v=20261129c"}}</script>
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=20261129d","./src/pids.js":"./src/pids.js?v=20261129d","./src/alerts.js":"./src/alerts.js?v=20261129d","./src/obd.js":"./src/obd.js?v=20261129d","./src/store.js":"./src/store.js?v=20261129d","./src/sync.js":"./src/sync.js?v=20261129d","./src/sim.js":"./src/sim.js?v=20261129d","./src/trip.js":"./src/trip.js?v=20261129d","./src/analysis.js":"./src/analysis.js?v=20261129d","./src/insights.js":"./src/insights.js?v=20261129d","./src/trends.js":"./src/trends.js?v=20261129d","./src/rules.js":"./src/rules.js?v=20261129d"}}</script>
 <script type="module">import './src/app.js';</script>
 </body>
 </html>

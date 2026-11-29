@@ -12,7 +12,7 @@ const STATS = [['miles', 'Miles', 1], ['warmupMin', 'Warm-up (min)', 1], ['peakA
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const fmt = (v, d) => (v == null ? '--' : v.toFixed(d));
 const axis = () => ({ stroke: C.dim, font: '12px -apple-system, Inter, system-ui', grid: { stroke: C.grid, width: 1 }, ticks: { show: false }, size: 46 });
-const fade = (rgb) => (u) => { const g = u.ctx.createLinearGradient(0, u.bbox.top, 0, u.bbox.top + u.bbox.height); g.addColorStop(0, `rgba(${rgb},.32)`); g.addColorStop(1, `rgba(${rgb},0)`); return g; };
+const fade = (rgb) => (u) => { if (!Number.isFinite(u.bbox?.height)) return `rgba(${rgb},.3)`; /* legend asks before the chart has a size */ const g = u.ctx.createLinearGradient(0, u.bbox.top, 0, u.bbox.top + u.bbox.height); g.addColorStop(0, `rgba(${rgb},.32)`); g.addColorStop(1, `rgba(${rgb},0)`); return g; };
 
 // Tiny chart of how far each trip sits from what its conditions predict (in units of normal scatter).
 function resSvg(it) {
@@ -22,7 +22,7 @@ function resSvg(it) {
   return `<svg class="res" viewBox="0 0 140 48" preserveAspectRatio="none" aria-hidden="true"><rect x="0" y="${y(2)}" width="140" height="${y(-2) - y(2)}" class="band"/><path class="zero" d="M0 24H140"/>${cp}<path class="line" d="${d}"/></svg>`;
 }
 
-export function initTrends({ store, loadCfg, demoTrips }) {
+export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo }) {
   let trips = [], range = 90, metric = 'cruiseAtfDeltaF', selected = null, an = analyze([]), cache = {}, note = '';
   try { cache = JSON.parse(localStorage.getItem('monitor.cache') || '{}'); } catch { /* private window */ }
   const visible = () => (range ? trips.filter((t) => Date.parse(t.id) > Date.now() - range * 864e5) : trips);
@@ -46,12 +46,14 @@ export function initTrends({ store, loadCfg, demoTrips }) {
   function renderFindings(rows) {
     const found = [...an.items, ...an.projections];
     let title, sub;
-    if (!trips.length) { title = 'No trips yet'; sub = `Connect the adapter and drive, or open the demo. ${note}`; }
+    if (!trips.length) { title = 'No trips yet'; sub = `Trends appear once you have driven a few times. To see how it works now, choose Show demo data. ${note}`; }
     else if (!an.ready) { title = 'Still learning your truck'; sub = `${trips.length} of 10 trips so far. After 10, this learns what is normal at each air temperature, load and speed, and tells you when something moves.`; }
     else if (!found.length) { title = 'Nothing unusual'; sub = `Across ${an.n} trips, every measurement is where the conditions say it should be. Weather and driving style are already accounted for.`; }
     else { const k = an.items.length; title = k ? `${k} ${k === 1 ? 'thing has' : 'things have'} changed` : 'Nothing has changed, one thing to watch'; sub = `Compared with what is normal for your truck at the same air temperature, load and speed, across ${an.n} trips.${note ? ' ' + note : ''}`; }
     $('find').innerHTML = `<h2></h2><p class="sub"></p><div class="list" id="findings"></div><div id="hyps"></div>`;
-    $('find').querySelector('h2').textContent = title; $('find').querySelector('.sub').textContent = sub;
+    const demo = demoTrips().length > 0;
+    $('find').querySelector('h2').textContent = title; $('find').querySelector('.sub').textContent = (demo ? 'Demo data: 28 invented trips over 12 weeks. ' : '') + sub;
+    $('demo').textContent = demo ? 'Hide demo data' : 'Show demo data';
     $('findings').innerHTML = found.map((f) => `<div class="row2" data-level="${f.level}"><i class="st"></i><div><h3></h3><p></p></div>${f.a ? resSvg(f) : '<span></span>'}</div>`).join('');
     $('findings').querySelectorAll('.row2').forEach((n, i) => { n.querySelector('h3').textContent = found[i].title; n.querySelector('p').textContent = found[i].detail; });
     if (!found.length) $('findings').remove();
@@ -128,14 +130,14 @@ export function initTrends({ store, loadCfg, demoTrips }) {
     $('series').innerHTML = '<p class="dim pad">Loading drive data...</p>';
     try {
       const local = await store.getSamples(id), cfg = loadCfg();
-      const samples = local.length ? local : (cfg.token ? (await fetchTrip(cfg, id)).samples : []);
+      const samples = local.length ? local : demoSamples(id) ?? (cfg.token ? (await fetchTrip(cfg, id)).samples : []);
       if (selected === id) drawSeries(samples);
     } catch (e) { $('series').innerHTML = `<p class="dim pad">Could not load drive data (${e.message}).</p>`; }
   }
 
   function drawSeries(samples) {
     const host = $('series'); host.innerHTML = '';
-    if (!samples.length) { host.innerHTML = '<p class="dim pad">No second-by-second data for this trip (demo trips only keep summaries).</p>'; return; }
+    if (!samples.length) { host.innerHTML = '<p class="dim pad">No second-by-second data for this trip .</p>'; return; }
     const t0 = samples[0].t, x = samples.map((s) => (s.t - t0) / 60000), col = (k) => samples.map((s) => s[k]);
     const trim = (b) => samples.map((s) => (s[`stft${b}`] == null || s[`ltft${b}`] == null ? null : s[`stft${b}`] + s[`ltft${b}`]));
     const defs = [
@@ -146,12 +148,13 @@ export function initTrends({ store, loadCfg, demoTrips }) {
     for (const [title, series] of defs) {
       const card = document.createElement('div'); card.className = 'sub'; card.innerHTML = `<h3>${title}</h3>`; host.append(card);
       new uPlot({
-        width: host.clientWidth || 320, height: 160, axes: [axis(), axis()], scales: { x: { time: false } }, cursor: { sync: { key: 'trip' }, points: { size: 8 } },
+        width: card.clientWidth || 320, height: 160, axes: [axis(), axis()], scales: { x: { time: false } }, cursor: { sync: { key: 'trip' }, points: { size: 8 } }, legend: { show: series.length > 1, live: false },
         series: [{}, ...series.map(([label, , stroke, rgb]) => ({ label, stroke, width: 1.6, ...(rgb ? { fill: fade(rgb) } : {}) }))],
       }, [x, ...series.map((s) => s[1])], card);
     }
   }
 
+  $('demo').onclick = async () => { toggleDemo(); selected = null; $('detail').classList.add('hidden'); await refresh(); };
   $('list').onclick = (e) => { const b = e.target.closest('.trip'); if (b) openTrip(b.dataset.id); };
   $('metric').onchange = (e) => { metric = e.target.value; render(); };
   $('multiples').onclick = (e) => { const b = e.target.closest('.mrow'); if (b) { metric = b.dataset.k; render(); $('explorer').scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
