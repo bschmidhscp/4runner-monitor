@@ -4,7 +4,7 @@ import { tripDebrief, trendInsights, typicalOf } from './insights.js';
 import { DRIFT_RULES, LIMITS } from './rules.js';
 
 const $ = (id) => document.getElementById(id);
-const C = { info: '#9bd0ff', watch: '#ffb454', alert: '#ff6b6b', text: '#f3f6fa', dim: 'rgba(220,230,245,.55)', grid: 'rgba(255,255,255,.07)' };
+const C = { info: '#2997ff', watch: '#ff9f0a', alert: '#ff453a', text: '#f5f5f7', dim: '#86868b', grid: 'rgba(255,255,255,.08)' };
 const M = [
   { key: 'cruiseAtfDeltaF', label: 'Highway trans fluid over outside air', unit: '°F', d: 0 }, { key: 'avgAtfF', label: 'Average trans fluid temp', unit: '°F', d: 0 },
   { key: 'peakAtfF', label: 'Peak trans fluid temp', unit: '°F', d: 0 }, { key: 'peakCoolantF', label: 'Peak coolant temp', unit: '°F', d: 0 },
@@ -19,7 +19,7 @@ const STATS = [['miles', 'Miles', 1], ['warmupMin', 'Warm-up (min)', 1], ['peakA
   ['idleTrimB1', 'Idle trim B1 %', 1], ['idleTrimB2', 'Idle trim B2 %', 1], ['cruiseTrimB1', 'Highway trim B1 %', 1], ['cruiseTrimB2', 'Highway trim B2 %', 1], ['mpg', 'mpg (est.)', 1]];
 const mean = (a) => (a.length ? a.reduce((x, y) => x + y, 0) / a.length : null);
 const fmt = (v, d) => (v == null ? '--' : v.toFixed(d));
-const axis = () => ({ stroke: C.dim, font: '12px Inter, system-ui', grid: { stroke: C.grid, width: 1 }, ticks: { show: false }, size: 46 });
+const axis = () => ({ stroke: C.dim, font: '12px -apple-system, Inter, system-ui', grid: { stroke: C.grid, width: 1 }, ticks: { show: false }, size: 46 });
 const fade = (rgb) => (u) => { const g = u.ctx.createLinearGradient(0, u.bbox.top, 0, u.bbox.top + u.bbox.height); g.addColorStop(0, `rgba(${rgb},.32)`); g.addColorStop(1, `rgba(${rgb},0)`); return g; };
 
 export function initTrends({ store, loadCfg, demoTrips }) {
@@ -42,14 +42,14 @@ export function initTrends({ store, loadCfg, demoTrips }) {
     render();
   }
 
-  function tile(m, rows) {
+  function mrow(m, rows) {
     const v = rows.map((s) => s[m.key]).filter((x) => x != null);
     if (!v.length) return '';
     const cur = v.at(-1), typ = mean(v.slice(0, -1)), flag = drift.some((d) => d.metric === m.key);
     const pts = v.slice(-30), lo = Math.min(...pts), rng = Math.max(...pts) - lo || 1;
-    const d = pts.map((x, i) => `${i ? 'L' : 'M'}${(i / Math.max(1, pts.length - 1)) * 120} ${(32 - ((x - lo) / rng) * 28).toFixed(1)}`).join('');
-    const delta = typ == null ? 'First trip' : `${cur - typ >= 0 ? '+' : ''}${(cur - typ).toFixed(m.d)} ${m.unit} vs usual`;
-    return `<button class="tile${flag ? ' flag' : ''}${m.key === metric ? ' on' : ''}" data-k="${m.key}"><span>${m.label}</span><b>${cur.toFixed(m.d)}<small>${m.unit}</small></b><svg viewBox="0 0 120 36" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg><em>${flag ? 'Drifting' : delta}</em></button>`;
+    const d = pts.map((x, i) => `${i ? 'L' : 'M'}${(i / Math.max(1, pts.length - 1)) * 88} ${(22 - ((x - lo) / rng) * 20).toFixed(1)}`).join('');
+    const delta = typ == null ? 'First trip' : `${cur - typ >= 0 ? '+' : ''}${(cur - typ).toFixed(m.d)} vs usual`;
+    return `<button class="mrow${flag ? ' flag' : ''}${m.key === metric ? ' on' : ''}" data-k="${m.key}"><span class="mn">${m.label}</span><span class="mv">${cur.toFixed(m.d)}<small>${m.unit}</small></span><svg viewBox="0 0 88 24" preserveAspectRatio="none" aria-hidden="true"><path d="${d}"/></svg><em>${flag ? 'Drifting' : delta}</em></button>`;
   }
 
   function render() {
@@ -62,7 +62,7 @@ export function initTrends({ store, loadCfg, demoTrips }) {
     } else $('health').innerHTML = `<h2>No trips yet</h2><p class="dim">Connect the adapter and drive, or open the demo. ${note}</p>`;
     const miles = rows.reduce((a, t) => a + (t.miles || 0), 0);
     $('kpis').innerHTML = [[rows.length, 'trips'], [miles.toFixed(0), 'miles'], [rows.filter((t) => t.alerts.length).length, 'trips with alerts']].map(([n, l]) => `<div class="kpi"><b>${n}</b><span>${l}</span></div>`).join('');
-    $('multiples').innerHTML = M.map((m) => tile(m, rows)).join('');
+    $('multiples').innerHTML = M.map((m) => mrow(m, rows)).join('');
     $('metric').innerHTML = M.map((m) => `<option value="${m.key}"${m.key === metric ? ' selected' : ''}>${m.label}${drift.some((d) => d.metric === m.key) ? ' (drifting)' : ''}</option>`).join('');
     $('range').querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.d) === range));
     $('list').innerHTML = [...rows].reverse().map((s) => `<button class="trip${s.id === selected ? ' on' : ''}" data-id="${s.id}"><span>${new Date(s.id).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}<small>${new Date(s.id).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}</small></span><span>${s.miles} mi${s.alerts.length ? `<i class="badge">${s.alerts.length}</i>` : ''}</span></button>`).join('') || '<p class="dim pad">No trips in this range.</p>';
@@ -85,11 +85,11 @@ export function initTrends({ store, loadCfg, demoTrips }) {
       width: host.clientWidth || 320, height: host.clientWidth < 500 ? 240 : 340, cursor: { points: { size: 10, fill: C.text } },
       legend: { show: false }, axes: [axis(), axis()],
       scales: { y: { range: (_, lo, hi) => { const all = [lo, hi, ...(LIMITS[key] ?? []).map((l) => l.v), ...(lim ? [m - lim, m + lim] : [])], a = Math.min(...all), b = Math.max(...all), pad = (b - a) * 0.1 || 1; return [a - pad, b + pad]; } } },
-      series: [{}, { stroke: C.info, width: 0, points: { size: 7, fill: C.info, stroke: '#070a0f', width: 2 } }, { stroke: C.text, width: 2, fill: fade('155,208,255'), paths: uPlot.paths.spline() }],
+      series: [{}, { stroke: C.info, width: 0, points: { size: 7, fill: C.info, stroke: '#000', width: 2 } }, { stroke: C.text, width: 2, fill: fade('41,151,255'), paths: uPlot.paths.spline() }],
       hooks: {
         drawClear: [(p) => {
           const { ctx } = p, { left, width } = p.bbox;
-          if (lim) { const y1 = p.valToPos(m + lim, 'y', true), y2 = p.valToPos(m - lim, 'y', true); ctx.fillStyle = 'rgba(255,255,255,.06)'; ctx.fillRect(left, y1, width, y2 - y1); }
+          if (lim) { const y1 = p.valToPos(m + lim, 'y', true), y2 = p.valToPos(m - lim, 'y', true); ctx.fillStyle = 'rgba(255,255,255,.07)'; ctx.fillRect(left, y1, width, y2 - y1); }
           for (const l of LIMITS[key] ?? []) { const y = p.valToPos(l.v, 'y', true); ctx.strokeStyle = C[l.level]; ctx.globalAlpha = 0.7; ctx.setLineDash([4, 8]); ctx.beginPath(); ctx.moveTo(left, y); ctx.lineTo(left + width, y); ctx.stroke(); ctx.setLineDash([]); ctx.globalAlpha = 1; }
         }],
         ready: [(p) => { p.over.style.cursor = 'pointer'; p.over.onclick = () => { const i = p.cursor.idx; if (i != null) { selected = pts[i].id; render(); $('detail').scrollIntoView({ behavior: 'smooth' }); } }; }],
@@ -120,8 +120,8 @@ export function initTrends({ store, loadCfg, demoTrips }) {
     const t0 = samples[0].t, x = samples.map((s) => (s.t - t0) / 60000), col = (k) => samples.map((s) => s[k]);
     const trim = (b) => samples.map((s) => (s[`stft${b}`] == null || s[`ltft${b}`] == null ? null : s[`stft${b}`] + s[`ltft${b}`]));
     const defs = [
-      ['Temperatures, °F', [['Trans fluid', col('atfF'), C.info, '155,208,255'], ['Coolant', col('coolantF'), C.watch]]],
-      ['Speed, mph', [['Speed', col('mph'), C.text, '243,246,250']]], ['Engine speed, rpm', [['RPM', col('rpm'), C.text]]],
+      ['Temperatures, °F', [['Trans fluid', col('atfF'), C.info, '41,151,255'], ['Coolant', col('coolantF'), C.watch]]],
+      ['Speed, mph', [['Speed', col('mph'), C.text, '245,245,247']]], ['Engine speed, rpm', [['RPM', col('rpm'), C.text]]],
       ['Battery and charging, V', [['Volts', col('volts'), C.info]]], ['Fuel trim, %', [['Bank 1', trim(1), C.info], ['Bank 2', trim(2), C.watch]]],
     ];
     for (const [title, series] of defs) {
@@ -135,7 +135,7 @@ export function initTrends({ store, loadCfg, demoTrips }) {
 
   $('list').onclick = (e) => { const b = e.target.closest('.trip'); if (b) openTrip(b.dataset.id); };
   $('metric').onchange = (e) => { metric = e.target.value; render(); };
-  $('multiples').onclick = (e) => { const b = e.target.closest('.tile'); if (b) { metric = b.dataset.k; render(); $('explorer').scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
+  $('multiples').onclick = (e) => { const b = e.target.closest('.mrow'); if (b) { metric = b.dataset.k; render(); $('explorer').scrollIntoView({ behavior: 'smooth', block: 'center' }); } };
   $('range').onclick = (e) => { if (e.target.dataset.d != null) { range = Number(e.target.dataset.d); render(); } };
   $('closeDetail').onclick = () => { selected = null; $('detail').classList.add('hidden'); render(); };
   $('export').onclick = () => {
