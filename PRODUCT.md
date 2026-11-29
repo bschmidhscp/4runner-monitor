@@ -72,8 +72,7 @@ It says what it is confident about and what it is not, with the evidence one cli
   - There is no repair-cost data, and none should be invented.
 - **Requested, not built:**
   - A printout of mechanic-relevant data: findings, evidence, service history and recommended work.
-- **Not yet implemented in the app:**
-  - The oil interval should follow the short-cold-trip condition (5,000 mi or 6 months). The app currently uses the normal 10,000 mi or 12 months.
+- **Oil interval:** follows the short-cold-trip condition, every 5,000 miles or 6 months. If the driving profile changes, update this one entry in `src/maintenance.js`.
 - **Future, undecided:**
   - Giving the tool to other owners. Today it is built around one truck (the drawing, the schedule, the single data repo). Sharing it would need per-owner vehicle setup and data, and must keep the same privacy model.
 

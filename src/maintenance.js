@@ -11,7 +11,8 @@ export const KINDS = {
 
 // miles, months: repeat interval. first: first milestone when it differs from the interval. frequent: short-interval items where "not on record" matters.
 export const SCHEDULE = [
-  { kind: 'oil', miles: 10000, months: 12, frequent: true, note: 'Every 10,000 miles or 12 months on 0W-20.' },
+  // Owner drives repeated short trips below freezing: Toyota's special operating condition (guide p.56) sets 5,000 mi / 6 months regardless of oil.
+  { kind: 'oil', miles: 5000, months: 6, frequent: true, note: 'Every 5,000 miles or 6 months, because of short trips in freezing weather.' },
   { kind: 'rotate', miles: 5000, months: 6, frequent: true, note: 'Every 5,000 miles or 6 months.' },
   { kind: 'propshaft', miles: 15000, months: 18, note: 'Every 15,000 miles or 18 months.' },
   { kind: 'cabin', miles: 30000, months: 36, note: 'Every 30,000 miles or 36 months.' },

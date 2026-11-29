@@ -47,3 +47,9 @@ test('merging keeps both sides and the newer copy of an edited entry', () => {
   assert.equal(m.entries.length, 2);
   assert.equal(m.entries.find((e) => e.id === 'x').odo, 5);
 });
+test('oil follows the short-cold-trip interval: 6 months even with few miles', () => {
+  const l = [{ id: 'x', date: '2025-01-01', odo: 40000, title: 'Oil', items: ['oil'] }, { id: 'y', date: '2025-07-15', odo: 43000, title: 'Odometer', items: ['odometer'] }];
+  const oil = schedule(l, odometer(l, [], null), Date.parse('2025-07-15T12:00:00Z'), 100).find((x) => x.kind === 'oil');
+  assert.equal(oil.dueMiles, 45000);
+  assert.equal(oil.status, 'overdue', 'six months passed with only 3,000 miles');
+});
