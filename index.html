@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>4Runner Monitor</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.min.css">
+<style>
+:root { --bg:#0b0d10; --card:#14181d; --line:#232a32; --text:#e8edf2; --dim:#7d8996; --ok:#37d6a0; --watch:#ffb020; --alert:#ff4d4d; --critical:#ff2bd6;
+  font-family: ui-rounded, -apple-system, system-ui, sans-serif; color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--text); padding:0 16px env(safe-area-inset-bottom); max-width:1100px; margin-inline:auto; }
+nav { display:flex; gap:8px; padding:12px 0; position:sticky; top:0; background:var(--bg); z-index:2; }
+nav button { flex:1; }
+button { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:12px; padding:12px; font:inherit; font-weight:600; }
+button.on { border-color:var(--ok); color:var(--ok); }
+button.primary { background:var(--ok); color:#04130d; border-color:var(--ok); }
+.hidden { display:none !important; }
+#banner { border-radius:14px; padding:16px; font-size:1.25rem; font-weight:700; margin-bottom:12px; display:flex; gap:12px; align-items:center; justify-content:space-between; }
+#banner[data-level=watch] { background:var(--watch); color:#201400; }
+#banner[data-level=alert] { background:var(--alert); color:#fff; }
+#banner[data-level=critical] { background:var(--critical); color:#fff; animation:pulse .8s infinite alternate; }
+@keyframes pulse { to { opacity:.6; } }
+#banner button { color:#000; white-space:nowrap; }
+.gauges { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.gauge { background:var(--card); border:2px solid var(--line); border-radius:18px; padding:14px 12px; text-align:center; }
+.gauge[data-level=watch] { border-color:var(--watch); } .gauge[data-level=alert] { border-color:var(--alert); } .gauge[data-level=critical] { border-color:var(--critical); }
+.gauge small { color:var(--dim); text-transform:uppercase; letter-spacing:.08em; font-size:.75rem; }
+.gauge b { display:block; font-size:clamp(2.2rem, 11vw, 3.6rem); font-variant-numeric:tabular-nums; line-height:1.15; color:var(--ok); }
+.gauge[data-level=watch] b { color:var(--watch); } .gauge[data-level=alert] b { color:var(--alert); } .gauge[data-level=critical] b { color:var(--critical); }
+.gauge.trims b { font-size:clamp(1.4rem, 7vw, 2.2rem); padding:.5rem 0; }
+.strip { display:flex; flex-wrap:wrap; gap:8px 16px; margin:12px 0; color:var(--dim); font-variant-numeric:tabular-nums; }
+.strip span b { color:var(--text); }
+.row { display:flex; gap:8px; flex-wrap:wrap; margin:12px 0; } .row button { flex:1; min-width:30%; }
+#dbg { color:var(--dim); font:.75rem ui-monospace, monospace; min-height:1.2em; }
+.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:14px; margin-bottom:12px; }
+.card.bad { border-color:var(--watch); }
+.card h3 { margin:0 0 6px; font-size:.95rem; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+.charts { display:grid; gap:12px; } @media (min-width:700px) { .charts { grid-template-columns:1fr 1fr; } }
+.u-legend { display:none; } .uplot .u-axis { color:var(--dim); }
+.trip { display:flex; justify-content:space-between; gap:8px; padding:8px 0; border-top:1px solid var(--line); font-size:.9rem; }
+.badge { background:var(--alert); color:#fff; border-radius:8px; padding:0 6px; font-size:.75rem; margin-left:4px; }
+dialog { background:var(--card); color:var(--text); border:1px solid var(--line); border-radius:14px; width:min(92vw,420px); }
+dialog input { width:100%; padding:10px; margin:6px 0 12px; background:var(--bg); color:var(--text); border:1px solid var(--line); border-radius:8px; font:inherit; }
+</style>
+</head>
+<body>
+<nav><button id="tabDrive" class="on">Drive</button><button id="tabTrends">Trends</button></nav>
+
+<section id="drive">
+  <div id="banner" class="hidden"><span id="bannerText"></span><button id="ack">OK</button></div>
+  <div class="gauges">
+    <div class="gauge" id="g-atf"><small>Trans fluid °F</small><b id="v-atf">--</b></div>
+    <div class="gauge" id="g-coolant"><small>Coolant °F</small><b id="v-coolant">--</b></div>
+    <div class="gauge" id="g-volts"><small>Volts</small><b id="v-volts">--</b></div>
+    <div class="gauge trims" id="g-trim"><small>Fuel trim % B1 / B2</small><b id="v-trim">--</b></div>
+  </div>
+  <div class="strip" id="strip"></div>
+  <div class="row">
+    <button id="connect" class="primary">Connect</button><button id="demo">Demo</button>
+    <button id="end" class="hidden">End trip</button><button id="settings">Settings</button>
+  </div>
+  <div id="dbg"></div>
+</section>
+
+<section id="trends" class="hidden">
+  <div id="health" class="card"></div>
+  <div class="row"><button id="refresh">Refresh</button><button id="gen" class="hidden">20 demo trips</button></div>
+  <div id="charts" class="charts"></div>
+  <div class="card"><h3>Trips</h3><div id="list"></div></div>
+</section>
+
+<dialog id="dlg"><form method="dialog">
+  <label>GitHub username<input id="owner" autocomplete="off" autocapitalize="off"></label>
+  <label>Token (only for repo 4runner-data)<input id="token" type="password" autocomplete="off"></label>
+  <button class="primary" id="save" value="save">Save</button>
+</form></dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.iife.min.js"></script>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
