@@ -55,13 +55,13 @@ h1, h2, h3, p { margin:0; }
 .draw .ground { stroke:rgba(255,255,255,.12); } .draw .hull { fill:url(#paint); stroke:rgba(245,245,247,.92); stroke-width:1.7; }
 .draw .glass { fill:rgba(255,255,255,.06); stroke:rgba(245,245,247,.5); } .draw .fine { stroke:rgba(245,245,247,.4); }
 .draw .tire { fill:#050505; stroke:rgba(245,245,247,.8); stroke-width:1.6; } .draw .rim { stroke:rgba(245,245,247,.5); }
-.dot { --c:var(--mute); position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--c); box-shadow:0 0 0 3px rgba(0,0,0,.9), 0 0 0 4px var(--c); transition:background-color .4s, box-shadow .4s; }
-.lead { --c:var(--mute); position:absolute; width:1px; background:rgba(245,245,247,.3); }
-.lead.up { top:-24px; height:calc(24px + var(--y)); } .lead.dn { top:var(--y); height:calc(100% - var(--y) + 24px); }
-.call { position:absolute; width:76px; font-size:13px; line-height:1.25; }
-.call span { display:block; color:var(--dim); } .call b { font-weight:600; font-size:17px; font-variant-numeric:tabular-nums; } .call small { color:var(--dim); font-weight:400; font-size:13px; margin-left:2px; }
-.call.up { top:-64px; left:auto !important; text-align:right; height:40px; } .call.dn { top:calc(100% + 28px); }
-.call[data-sys=fuel] { transform:translateX(-50%); text-align:center; } .call[data-sys=atf] { margin-left:-1px; }
+.stage .dot { --c:var(--mute); position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--c); box-shadow:0 0 0 3px rgba(0,0,0,.9), 0 0 0 4px var(--c); transition:background-color .4s, box-shadow .4s; }
+.stage .lead { --c:var(--mute); position:absolute; width:1px; background:rgba(245,245,247,.3); }
+.stage .lead.up { top:-24px; height:calc(24px + var(--y)); } .stage .lead.dn { top:var(--y); height:calc(100% - var(--y) + 24px); }
+.stage .call { position:absolute; width:76px; font-size:13px; line-height:1.25; }
+.stage .call span { display:block; color:var(--dim); } .stage .call b { font-weight:600; font-size:17px; font-variant-numeric:tabular-nums; } .stage .call small { color:var(--dim); font-weight:400; font-size:13px; margin-left:2px; }
+.stage .call.up { top:-64px; left:auto !important; text-align:right; height:40px; } .stage .call.dn { top:calc(100% + 28px); }
+.stage .call[data-sys=fuel] { transform:translateX(-50%); text-align:center; } .stage .call[data-sys=atf] { margin-left:-1px; }
 [data-level=good] { --c:var(--good); } [data-level=info] { --c:var(--accent); } [data-level=watch] { --c:var(--watch); } [data-level=alert] { --c:var(--alert); }
 
 .hero { padding:8px 0 28px; }
@@ -123,20 +123,20 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 .draw .hull, .draw .glass, .draw .fine, .draw .tire, .draw .rim { stroke-dasharray:6000; stroke-dashoffset:6000; animation:plot 1.7s cubic-bezier(.3,.7,.2,1) forwards; }
 .draw .tire, .draw .rim { animation-delay:.1s; } .draw .glass { animation-delay:.3s; } .draw .fine { animation-delay:.5s; }
 @keyframes plot { to { stroke-dashoffset:0; } }
-.dot, .lead, .call { opacity:0; animation:appear .7s var(--ease) 1.1s forwards; } @keyframes appear { to { opacity:1; } }
+.stage .dot, .stage .lead, .stage .call { opacity:0; animation:appear .7s var(--ease) 1.1s forwards; } @keyframes appear { to { opacity:1; } }
 .draw .zone { --c:var(--mute); fill:var(--c); fill-opacity:.04; stroke:var(--c); stroke-opacity:.3; stroke-width:1; stroke-dasharray:3 3; transition:fill-opacity .6s var(--ease), stroke-opacity .6s var(--ease), fill .6s, stroke .6s; }
 .draw .zone[data-level] { fill-opacity:.14; stroke-opacity:.7; } .draw .zone[data-level=alert] { fill-opacity:.28; }
 .draw .dims path { stroke:rgba(245,245,247,.28); stroke-width:1; fill:none; stroke-dasharray:none; animation:none; }
 .draw .dims text { fill:rgba(245,245,247,.45); font:500 9px var(--mono); letter-spacing:.04em; }
 @media (max-width:699px) { .draw .dims { display:none; } }
-@media (min-width:700px) { .truck { padding-bottom:104px; } .call.dn { top:calc(100% + 64px); } .lead.dn { height:calc(100% - var(--y) + 60px); } }
-.call b, .mv, .kpi b, .stat b, .row2 h3 { font-variant-numeric:tabular-nums; }
+@media (min-width:700px) { .truck { padding-bottom:104px; } .stage .call.dn { top:calc(100% + 64px); } .stage .lead.dn { height:calc(100% - var(--y) + 60px); } }
+.stage .call b, .mv, .kpi b, .stat b, .row2 h3 { font-variant-numeric:tabular-nums; }
 .swap-in { animation:swapIn .55s var(--ease); } @keyframes swapIn { from { opacity:0; transform:translateY(8px); filter:blur(6px); } to { opacity:1; transform:none; filter:none; } }
 .room { position:relative; height:4px; border-radius:2px; background:rgba(255,255,255,.12); margin-top:14px; }
 .room .fill { position:absolute; inset:0 auto 0 0; border-radius:2px; background:var(--c, var(--accent)); }
 .room .proj { position:absolute; top:0; bottom:0; background:repeating-linear-gradient(90deg, var(--c, var(--accent)) 0 3px, transparent 3px 6px); opacity:.65; }
 .room .mk { position:absolute; top:-3px; width:1.5px; height:10px; background:var(--watch); } .room .mk.hi { background:var(--alert); }
-@media (prefers-reduced-motion:reduce) { .draw .hull, .draw .glass, .draw .fine, .draw .tire, .draw .rim { animation:none; stroke-dashoffset:0; } .dot, .lead, .call { animation:none; opacity:1; } .swap-in { animation:none; } }
+@media (prefers-reduced-motion:reduce) { .draw .hull, .draw .glass, .draw .fine, .draw .tire, .draw .rim { animation:none; stroke-dashoffset:0; } .stage .dot, .stage .lead, .stage .call { animation:none; opacity:1; } .swap-in { animation:none; } }
 
 
 :root { --round:ui-rounded,'SF Pro Rounded',-apple-system,system-ui,sans-serif; }
@@ -145,7 +145,7 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 .statuscard { border-radius:28px; padding:22px 22px 20px; background:linear-gradient(165deg, color-mix(in srgb, var(--c, var(--mute)) 24%, #0c0c0e) 0%, #0c0c0e 70%); border:1px solid color-mix(in srgb, var(--c, var(--mute)) 28%, transparent); margin-bottom:12px; transition:background .8s var(--ease), border-color .8s var(--ease); }
 .statuscard h1, .statuscard h2 { margin:18px 0 10px; font-size:clamp(30px, 8vw, 42px); font-weight:700; line-height:1.04; letter-spacing:-.028em; text-wrap:balance; } .statuscard > p { color:var(--dim); font-size:16px; max-width:34em; }
 .vtop { display:flex; align-items:center; justify-content:space-between; gap:12px; } .vtop .meta { margin:0; font-family:var(--round); font-size:15px; font-weight:600; color:var(--dim); }
-.call b { font-family:var(--round); font-weight:700; font-size:20px; letter-spacing:-.01em; } .kpi b, .stat b { font-family:var(--round); font-weight:700; }
+.stage .call b { font-family:var(--round); font-weight:700; font-size:20px; letter-spacing:-.01em; } .kpi b, .stat b { font-family:var(--round); font-weight:700; }
 .journey { position:relative; height:52px; margin:24px 4px 0; --c:var(--good); }
 .journey .rail, .journey .done { position:absolute; left:0; top:12px; height:4px; border-radius:2px; } .journey .rail { right:0; background:rgba(255,255,255,.14); } .journey .done { background:linear-gradient(90deg, rgba(255,255,255,.25), var(--c)); transition:width .9s var(--ease); }
 .journey .node { position:absolute; top:7px; width:14px; height:14px; margin-left:-7px; border-radius:50%; background:#0c0c0e; border:2px solid var(--c, var(--good)); } .journey .node.on { background:var(--c, var(--good)); }
@@ -229,7 +229,7 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 @media (prefers-reduced-motion:reduce) { .panel { transform:none !important; opacity:0; transition:opacity .2s; } .sheet.open .panel { opacity:1; } }
 .ph { position:sticky; top:-16px; z-index:3; display:flex; align-items:center; gap:12px; padding:10px 0; background:#0b0b0d; } .ph .kick { flex:1; } .ph .btn { padding:6px 8px; }
 #sheetTitle { margin:10px 0 18px; font-size:clamp(26px, 4vw, 34px); font-weight:700; letter-spacing:-.03em; line-height:1.08; text-wrap:balance; }
-.lead { font-size:17px; color:var(--text); margin:0 0 18px; max-width:40em; } .sh { margin:32px 0 8px; font-size:13px; font-weight:500; color:var(--dim); }
+.sheet-lead { font-size:17px; color:var(--text); margin:0 0 18px; max-width:40em; } .sh { margin:32px 0 8px; font-size:13px; font-weight:500; color:var(--dim); }
 .win { position:relative; height:34px; margin:18px 0 4px; } .win .rail { position:absolute; left:0; right:0; top:14px; height:2px; background:rgba(255,255,255,.12); border-radius:1px; } .win .band { position:absolute; top:10px; height:10px; border-radius:5px; background:color-mix(in srgb, var(--c) 55%, transparent); min-width:10px; }
 .win .tk { position:absolute; top:24px; font:12px var(--mono); color:var(--mute); transform:translateX(-50%); white-space:nowrap; } .win .tk:first-of-type { transform:none; } .win .tk:last-of-type { transform:translateX(-100%); }
 .evs { border-top:1px solid var(--line); } .ev { display:grid; grid-template-columns:84px minmax(0,1fr) 16px; gap:12px; align-items:start; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:13px 2px; font-size:15px; transition:background-color .15s; }
@@ -312,7 +312,7 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 <script>addEventListener('error', (e) => { const m = document.getElementById('bootMsg'); if (m) m.textContent = `The app could not start: ${e.message || 'a script failed to load'}. Reload the page.`; });</script>
 <script src="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.iife.min.js"></script>
 <!-- Versioned module URLs: bump v on each deploy so cached files can never mix across versions. -->
-<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=20261129t","./src/pids.js":"./src/pids.js?v=20261129t","./src/alerts.js":"./src/alerts.js?v=20261129t","./src/obd.js":"./src/obd.js?v=20261129t","./src/store.js":"./src/store.js?v=20261129t","./src/sync.js":"./src/sync.js?v=20261129t","./src/sim.js":"./src/sim.js?v=20261129t","./src/trip.js":"./src/trip.js?v=20261129t","./src/analysis.js":"./src/analysis.js?v=20261129t","./src/maintenance.js":"./src/maintenance.js?v=20261129t","./src/diagnose.js":"./src/diagnose.js?v=20261129t","./src/insights.js":"./src/insights.js?v=20261129t","./src/trends.js":"./src/trends.js?v=20261129t","./src/rules.js":"./src/rules.js?v=20261129t"}}</script>
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=20261129u","./src/pids.js":"./src/pids.js?v=20261129u","./src/alerts.js":"./src/alerts.js?v=20261129u","./src/obd.js":"./src/obd.js?v=20261129u","./src/store.js":"./src/store.js?v=20261129u","./src/sync.js":"./src/sync.js?v=20261129u","./src/sim.js":"./src/sim.js?v=20261129u","./src/trip.js":"./src/trip.js?v=20261129u","./src/analysis.js":"./src/analysis.js?v=20261129u","./src/maintenance.js":"./src/maintenance.js?v=20261129u","./src/diagnose.js":"./src/diagnose.js?v=20261129u","./src/insights.js":"./src/insights.js?v=20261129u","./src/trends.js":"./src/trends.js?v=20261129u","./src/rules.js":"./src/rules.js?v=20261129u"}}</script>
 <script type="module">import './src/app.js';</script>
 </body>
 </html>

@@ -152,7 +152,7 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
 
   function caseView(c) {
     return { kick: `${c.source === 'data' ? 'Anomaly' : 'Service'} / ${SYSTEMS.find((s) => s.id === c.system)?.label ?? ''}`, title: c.title, render(b) {
-      b.innerHTML = `<p class="lead">${esc(c.summary)}</p>
+      b.innerHTML = `<p class="sheet-lead">${esc(c.summary)}</p>
         <dl class="facts"><div><dt>Likely repair</dt><dd>${esc(c.repair)}</dd></div><div><dt>Timeline</dt><dd>${windowText(c.window)}</dd></div><div><dt>Confidence</dt><dd>${c.confidence}</dd><small>${esc(c.why)}</small></div></dl>
         ${winBar(c.window, c.severity)}
         <h4 class="sh">Evidence</h4>${evRows(c.evidence)}
@@ -167,7 +167,7 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
   function systemView(s) {
     return { kick: 'Subsystem', title: s.label, render(b) {
       const st = systemStatus(s, cases, maint, an), sched = maint.filter((m) => s.kinds.includes(m.kind)), hist = entries().filter((e) => e.items?.some((k) => s.kinds.includes(k)));
-      b.innerHTML = `<p class="lead"><span class="state" data-sev="${st.sev}">${STATUS[st.sev]}</span></p>
+      b.innerHTML = `<p class="sheet-lead"><span class="state" data-sev="${st.sev}">${STATUS[st.sev]}</span></p>
         ${st.cases.length ? `<h4 class="sh">Open cases</h4>${evRows(st.cases.map((c) => ({ kind: c.severity, text: `${c.title}. Likely repair: ${c.repair}.`, ref: { type: 'case', id: c.id } })))}` : ''}
         ${s.models.length ? `<h4 class="sh">Measurements</h4><div class="mtable">${s.models.map((k) => mrow(M.find((m) => m.key === k))).join('') || '<p class="note">No driving data yet.</p>'}</div>` : ''}
         ${sched.length ? `<h4 class="sh">Schedule</h4>${evRows(sched.map((m) => ({ kind: m.status === 'conditional' ? 'schedule' : m.status, text: `${m.label}. ${m.text}`, ref: { type: 'service', kind: m.kind } })))}` : ''}
@@ -192,7 +192,7 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
     return { kick: 'Trip', title: sum ? new Date(id).toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) : 'Trip', render(b) {
       if (!sum) { b.innerHTML = '<p class="note">This trip is no longer in the history.</p>'; return; }
       const others = trips.filter((t) => t.id !== id);
-      b.innerHTML = `<p class="lead">${new Date(id).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}, ${sum.miles} miles${sum.alerts.length ? `, alerts: ${esc(sum.alerts.join(', '))}` : ''}</p>
+      b.innerHTML = `<p class="sheet-lead">${new Date(id).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' })}, ${sum.miles} miles${sum.alerts.length ? `, alerts: ${esc(sum.alerts.join(', '))}` : ''}</p>
         <ul class="lines">${tripDebrief(sum, typicalOf(others), []).lines.map((l) => `<li data-level="${l.level}">${esc(l.text)}</li>`).join('')}</ul>
         <div class="stats">${STATS.map(([k, l, d]) => `<div class="stat"><span>${l}</span><b>${fmt(sum[k], d)}</b><small>usual ${fmt(mean(others.map((t) => t[k]).filter((v) => v != null)), d)}</small></div>`).join('')}</div>
         <div id="series"><p class="note">Loading drive data...</p></div>`;
@@ -210,7 +210,7 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
   function serviceView(kind) {
     return { kick: 'Service record', title: kind && KINDS[kind] ? KINDS[kind] : kind === 'odometer' ? 'Odometer' : 'Maintenance and history', render(b) {
       const list = kind && KINDS[kind] ? maint.filter((m) => m.kind === kind) : maint, hist = kind && KINDS[kind] ? entries().filter((e) => e.items?.includes(kind)) : entries();
-      b.innerHTML = `<p class="lead">${odo ? `About ${odo.miles.toLocaleString('en-US')} miles${odo.estimated ? ', estimated from the last odometer reading plus tracked trips' : ''}.${mpw ? ` About ${Math.round(mpw)} miles a week.` : ''}` : 'Add a record with an odometer reading to start tracking maintenance.'} Intervals are from Toyota's maintenance guide for this truck.</p>
+      b.innerHTML = `<p class="sheet-lead">${odo ? `About ${odo.miles.toLocaleString('en-US')} miles${odo.estimated ? ', estimated from the last odometer reading plus tracked trips' : ''}.${mpw ? ` About ${Math.round(mpw)} miles a week.` : ''}` : 'Add a record with an odometer reading to start tracking maintenance.'} Intervals are from Toyota's maintenance guide for this truck.</p>
         <button class="btn link" data-log="${esc(kind && KINDS[kind] ? kind : '')}">Add service</button>
         ${list.length ? `<h4 class="sh">Schedule</h4><div class="svc-list">${list.map((m) => `<div class="svc-row"><span class="chip"${statusLevel[m.status] ? ` data-level="${statusLevel[m.status]}"` : ''}>${CHIP[m.status]}</span><div><h4>${esc(m.label)}</h4><p>${esc(m.text)}</p></div>${m.status === 'conditional' ? '<span></span>' : `<button class="btn link mark" data-log="${m.kind}">Mark done</button>`}</div>`).join('')}</div>` : ''}
         <h4 class="sh">History</h4>${hist.length ? timeline(hist) : '<p class="note">No history on record yet.</p>'}`;
