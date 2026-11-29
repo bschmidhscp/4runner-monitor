@@ -51,16 +51,16 @@ h1, h2, h3, p { margin:0; }
 .stage { position:relative; aspect-ratio:800/330; }
 .draw { width:100%; height:100%; display:block; overflow:visible; }
 .draw path, .draw circle { fill:none; stroke:rgba(245,245,247,.55); stroke-width:1.4; stroke-linecap:round; stroke-linejoin:round; vector-effect:non-scaling-stroke; }
-.draw .ground { stroke:rgba(255,255,255,.12); } .draw .hull { fill:url(#paint); stroke:rgba(245,245,247,.7); }
-.draw .glass { fill:rgba(255,255,255,.05); stroke:rgba(245,245,247,.3); } .draw .fine { stroke:rgba(245,245,247,.28); }
-.draw .tire { fill:#050505; stroke:rgba(245,245,247,.6); } .draw .rim { stroke:rgba(245,245,247,.35); }
+.draw .ground { stroke:rgba(255,255,255,.12); } .draw .hull { fill:url(#paint); stroke:rgba(245,245,247,.92); stroke-width:1.7; }
+.draw .glass { fill:rgba(255,255,255,.06); stroke:rgba(245,245,247,.5); } .draw .fine { stroke:rgba(245,245,247,.4); }
+.draw .tire { fill:#050505; stroke:rgba(245,245,247,.8); stroke-width:1.6; } .draw .rim { stroke:rgba(245,245,247,.5); }
 .dot { --c:var(--mute); position:absolute; width:10px; height:10px; margin:-5px 0 0 -5px; border-radius:50%; background:var(--c); box-shadow:0 0 0 3px rgba(0,0,0,.9), 0 0 0 4px var(--c); transition:background-color .4s, box-shadow .4s; }
 .lead { --c:var(--mute); position:absolute; width:1px; background:rgba(245,245,247,.3); }
-.lead.top { top:-24px; height:calc(24px + var(--y)); } .lead.bot { top:var(--y); height:calc(100% - var(--y) + 24px); }
-.call { position:absolute; width:104px; font-size:13px; line-height:1.25; }
+.lead.up { top:-24px; height:calc(24px + var(--y)); } .lead.dn { top:var(--y); height:calc(100% - var(--y) + 24px); }
+.call { position:absolute; width:76px; font-size:13px; line-height:1.25; }
 .call span { display:block; color:var(--dim); } .call b { font-weight:600; font-size:17px; font-variant-numeric:tabular-nums; } .call small { color:var(--dim); font-weight:400; font-size:13px; margin-left:2px; }
-.call.top { top:-64px; left:auto !important; right:0; text-align:right; height:40px; } .call.bot { top:calc(100% + 28px); }
-.call[data-sys=fuel] { margin-left:-8px; } .call[data-sys=atf] { transform:translateX(-50%); text-align:center; } .call[data-sys=power] { right:0; left:auto !important; text-align:right; }
+.call.up { top:-64px; left:auto !important; text-align:right; height:40px; } .call.dn { top:calc(100% + 28px); }
+.call[data-sys=fuel] { transform:translateX(-50%); text-align:center; } .call[data-sys=atf] { margin-left:-1px; }
 [data-level=good] { --c:var(--good); } [data-level=info] { --c:var(--accent); } [data-level=watch] { --c:var(--watch); } [data-level=alert] { --c:var(--alert); }
 
 .hero { padding:8px 0 28px; }
@@ -124,13 +124,13 @@ dialog input { width:100%; padding:12px 14px; margin:8px 0 20px; background:#2c2
 <section id="drive">
   <figure class="truck"><div class="stage"><svg class="draw" viewBox="0 0 800 330" aria-hidden="true">
 <defs><linearGradient id="paint" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d1d1f"/><stop offset="1" stop-color="#0a0a0b"/></linearGradient></defs>
-<path class="ground" d="M20 310H780"/>
-<path class="hull" d="M64 272L60 214L82 60Q84 46 100 46L470 42Q490 42 498 52L566 140L700 150Q740 154 746 176L750 250Q750 272 730 272L662 272A62 62 0 0 0 538 272L252 272A62 62 0 0 0 128 272Z"/>
-<path class="glass" d="M92 62L468 58L548 142L92 142Z"/>
-<path class="fine" d="M190 60V142M300 58V142M62 148H556M300 148V272M176 148V212M204 170h22M316 170h24M580 142L700 152M252 252H538M96 34L462 30M130 34V42M420 31V40M750 206H722M750 220H722M750 234H722"/>
-<path class="fine" d="M714 160L742 166L746 186L718 182ZM61 150L70 150L68 190L60 190ZM548 146L572 142L574 156L552 158Z"/>
-<circle cx="190" cy="262" r="48" class="tire"/><circle cx="190" cy="262" r="34" class="rim"/><path d="M190 262L190.0 230.0"/><path d="M190 262L220.4 252.1"/><path d="M190 262L208.8 287.9"/><path d="M190 262L171.2 287.9"/><path d="M190 262L159.6 252.1"/><circle cx="190" cy="262" r="8" class="rim"/><circle cx="600" cy="262" r="48" class="tire"/><circle cx="600" cy="262" r="34" class="rim"/><path d="M600 262L600.0 230.0"/><path d="M600 262L630.4 252.1"/><path d="M600 262L618.8 287.9"/><path d="M600 262L581.2 287.9"/><path d="M600 262L569.6 252.1"/><circle cx="600" cy="262" r="8" class="rim"/>
-</svg><i class="lead top" data-sys="engine" style="left:80.00%;--y:55.76%"></i><i class="dot" data-sys="engine" style="left:80.00%;top:55.76%"></i><div class="call top" data-sys="engine" style="left:80.00%"><span>Engine</span><b>--</b></div><i class="lead bot" data-sys="fuel" style="left:12.50%;--y:61.82%"></i><i class="dot" data-sys="fuel" style="left:12.50%;top:61.82%"></i><div class="call bot" data-sys="fuel" style="left:12.50%"><span>Fuel</span><b>--</b></div><i class="lead bot" data-sys="atf" style="left:55.00%;--y:72.12%"></i><i class="dot" data-sys="atf" style="left:55.00%;top:72.12%"></i><div class="call bot" data-sys="atf" style="left:55.00%"><span>Transmission</span><b>--</b></div><i class="lead bot" data-sys="power" style="left:89.00%;--y:67.27%"></i><i class="dot" data-sys="power" style="left:89.00%;top:67.27%"></i><div class="call bot" data-sys="power" style="left:89.00%"><span>Charging</span><b>--</b></div></div></figure>
+<path class="ground" d="M0 310H800"/>
+<path class="hull" d="M22.1 250.0L19.3 228.9Q18.6 213.3 32.0 207.7L32.0 145.6L37.6 118.8L44.7 110.3L87.0 51.1L90.5 42.6L58.8 39.8Q54.6 38.4 57.4 34.9L113.8 24.3Q118.1 23.6 123.7 23.6L312.8 25.0L369.2 32.7L439.8 37.7Q475.0 39.1 487.7 44.0L510.3 65.2L570.3 110.3Q580.9 111.8 602.0 111.8L679.6 118.8L729.0 128.0Q764.3 135.0 772.8 149.1L775.6 177.4Q779.8 202.1 780.5 223.2Q779.8 243.0 761.5 249.3L722.0 247.9L717.0 244.4A83.2 83.2 0 0 0 550.5 244.4L276.1 244.4A83.2 83.2 0 0 0 109.6 244.4L108.2 252.9L34.1 250.7Z"/>
+<path class="glass" d="M219.7 108.9L256.3 46.8L356.5 45.4L356.5 110.3Z M377.7 46.8L487.7 52.5L537.1 113.2L377.7 113.2Z M112.4 45.4L208.4 44.0L170.3 101.9L88.4 100.5Z"/>
+<path class="fine" d="M367.8 46.8L367.8 233.8M214.0 110.3L212.6 163.3M545.6 113.9L545.6 237.3M214.0 111.0L538.5 113.9M284.6 210.5L439.8 214.8L538.5 219.0M228.1 135.7L270.5 135.7M374.9 140.0L417.2 140.0M277.5 234.5L552.7 234.5M577.3 118.8L672.6 125.9L722.0 138.6M157.6 28.5L332.5 28.5M157.6 23.6L157.6 28.5M332.5 25.0L332.5 28.5M722.0 245.8L778.4 233.1M99.7 244.4A93.1 93.1 0 0 1 286.0 244.4M538.9 244.4A93.1 93.1 0 0 1 725.2 244.4"/>
+<path class="fine" d="M697.3 140.0L755.8 144.2L758.7 164.0L704.3 162.6ZM36.2 118.8L90.5 118.8L90.5 145.6L58.8 154.1L39.0 145.6ZM503.3 94.8L530.1 97.6L532.9 118.8L504.7 116.0Z"/>
+<circle cx="192.8" cy="246.8" r="63.2" class="tire"/><circle cx="192.8" cy="246.8" r="56" class="rim"/><circle cx="192.8" cy="246.8" r="33" class="rim"/><path d="M191.3 236.9L190.3 216.9"/><path d="M194.4 236.9L195.4 216.9"/><path d="M201.8 242.3L220.5 235.1"/><path d="M202.7 245.2L222.1 240.0"/><path d="M199.9 253.9L212.5 269.5"/><path d="M197.4 255.7L208.3 272.5"/><path d="M188.3 255.7L177.4 272.5"/><path d="M185.8 253.9L173.2 269.5"/><path d="M183.0 245.2L163.6 240.0"/><path d="M183.9 242.3L165.2 235.1"/><circle cx="192.8" cy="246.8" r="7" class="rim"/><circle cx="632.0" cy="246.8" r="63.2" class="tire"/><circle cx="632.0" cy="246.8" r="56" class="rim"/><circle cx="632.0" cy="246.8" r="33" class="rim"/><path d="M630.5 236.9L629.5 216.9"/><path d="M633.6 236.9L634.6 216.9"/><path d="M641.0 242.3L659.7 235.1"/><path d="M641.9 245.2L661.3 240.0"/><path d="M639.1 253.9L651.7 269.5"/><path d="M636.6 255.7L647.5 272.5"/><path d="M627.5 255.7L616.6 272.5"/><path d="M625.0 253.9L612.4 269.5"/><path d="M622.2 245.2L602.8 240.0"/><path d="M623.1 242.3L604.4 235.1"/><circle cx="632.0" cy="246.8" r="7" class="rim"/>
+</svg><i class="lead up" data-sys="engine" style="left:77.02%;--y:41.99%"></i><i class="dot" data-sys="engine" style="left:77.02%;top:41.99%"></i><div class="call up" data-sys="engine" style="left:77.02%;right:calc(100% - 77.02%)"><span>Engine</span><b>--</b></div><i class="lead up" data-sys="power" style="left:85.84%;--y:40.92%"></i><i class="dot" data-sys="power" style="left:85.84%;top:40.92%"></i><div class="call up" data-sys="power" style="left:85.84%;right:0"><span>Charging</span><b>--</b></div><i class="lead dn" data-sys="fuel" style="left:35.57%;--y:68.71%"></i><i class="dot" data-sys="fuel" style="left:35.57%;top:68.71%"></i><div class="call dn" data-sys="fuel" style="left:35.57%;"><span>Fuel</span><b>--</b></div><i class="lead dn" data-sys="atf" style="left:62.50%;--y:69.79%"></i><i class="dot" data-sys="atf" style="left:62.50%;top:69.79%"></i><div class="call dn" data-sys="atf" style="left:62.50%;"><span>Transmission</span><b>--</b></div></div></figure>
   <div id="boot" class="hero"><h1>Loading</h1><p id="bootMsg">If this stays on screen, reload the page.</p></div>
   <div id="banner" class="hidden"><span id="bannerText"></span><button id="ack">Got it</button></div>
   <div id="live" class="hidden">
