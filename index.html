@@ -8,6 +8,7 @@
 <meta name="description" content="Live diagnostics and maintenance planning for one 2020 Toyota 4Runner, read from its OBD-II port.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.min.css">
+<link rel="stylesheet" href="assets/diagrams/diagram.css">
 <style>
 :root { --bg:#000; --raise:#1c1c1e; --text:#f5f5f7; --dim:#a1a1a6; --mute:#86868b; --line:rgba(255,255,255,.12);
   --accent:#2997ff; --good:#30d158; --watch:#ff9f0a; --alert:#ff453a;
@@ -212,6 +213,27 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 .jobs { list-style:none; margin:0; padding:0; border-top:1px solid var(--line); }
 .jobs button { display:flex; gap:10px; align-items:center; width:100%; text-align:left; background:none; border:0; border-bottom:1px solid var(--line); padding:11px 0; font-size:15px; transition:color .15s; } .jobs button:hover { color:var(--accent); }
 .jobs .pd { flex:none; width:6px; height:6px; border-radius:50%; background:transparent; align-self:center; } .jobs .pd[data-sev] { background:var(--c); } .jobs small { margin-left:auto; font:12px var(--mono); color:var(--mute); white-space:nowrap; }
+/* 2100 view: the truck as a measured point cloud, its subsystems in place, readouts as an instrument strip */
+.twin { margin:40px 0 0; } .twin-stage { position:relative; aspect-ratio:800/330; max-width:1000px; margin:0 auto; }
+.twin-fx { position:absolute; inset:-12% -20px -6%; z-index:0; opacity:.55; -webkit-mask:radial-gradient(70% 70% at 50% 55%, #000 30%, transparent 100%); mask:radial-gradient(70% 70% at 50% 55%, #000 30%, transparent 100%); pointer-events:none; }
+.twin-stage canvas { position:absolute; inset:0; width:100%; height:100%; z-index:1; }
+#twinSpots { position:absolute; inset:0; z-index:2; }
+.spot { --c:var(--good); position:absolute; width:44px; height:44px; margin:-22px 0 0 -22px; background:none; border:0; padding:0; border-radius:50%; }
+.spot i { position:absolute; left:50%; top:50%; width:10px; height:10px; margin:-5px; border-radius:50%; background:#000; border:1.5px solid var(--c); transition:transform .2s; }
+.spot i::after { content:''; position:absolute; inset:-9px; border-radius:50%; border:1px solid var(--c); opacity:.35; }
+.spot[data-sev=action] i, .spot[data-sev=watch] i { background:var(--c); } .spot:hover i, .spot.lit i { transform:scale(1.35); }
+.spot span { position:absolute; bottom:calc(100% + 2px); left:50%; transform:translateX(-50%); font-size:12px; font-weight:500; color:var(--dim); white-space:nowrap; pointer-events:none; }
+.spot.lit span, .spot:hover span { color:var(--text); } .spot.below span { bottom:auto; top:calc(100% + 2px); }
+.twin-scale { position:absolute; right:0; bottom:-4px; z-index:2; font:12px var(--mono); color:var(--mute); }
+.twin-read { display:grid; grid-template-columns:repeat(6, minmax(0,1fr)); margin-top:32px; border-top:1px solid var(--line); }
+.rd { display:grid; gap:4px; align-content:start; text-align:left; background:none; border:0; border-right:1px solid var(--line); padding:16px 16px 18px; transition:background-color .15s; min-width:0; }
+.rd:first-child { padding-left:0; } .rd:last-child { border-right:0; } .rd:hover, .rd.lit { background:rgba(255,255,255,.03); }
+.rd-n { font-size:13px; font-weight:500; color:var(--dim); } .rd-v { font:500 28px/1.1 var(--mono); letter-spacing:-.02em; font-variant-numeric:tabular-nums; } .rd-v small { font:13px var(--font); color:var(--mute); margin-left:4px; letter-spacing:0; }
+.rd-k { font-size:12px; color:var(--mute); line-height:1.35; } .rd-s { --c:var(--good); font-size:12px; font-weight:500; color:var(--c); }
+@media (max-width:900px) { .spot span, .twin-scale { display:none; } .twin-read { grid-template-columns:repeat(3, minmax(0,1fr)); } .rd { border-bottom:1px solid var(--line); } .rd:nth-child(3n) { border-right:0; } .rd:nth-child(3n+1) { padding-left:0; } }
+@media (max-width:520px) { .twin-read { grid-template-columns:repeat(2, minmax(0,1fr)); } .rd:nth-child(n) { border-right:1px solid var(--line); padding-left:16px; } .rd:nth-child(2n) { border-right:0; } .rd:nth-child(2n+1) { padding-left:0; } .rd-v { font-size:24px; } }
+.dg-wrap { --ink:var(--text); --muted:var(--dim); --card:#0b0b0c; margin-top:24px; border-top:1px solid var(--line); border-bottom:1px solid var(--line); }
+#dgHow .dg-node[data-id] { cursor:pointer; } @media (max-width:520px) { #how { display:none; } } /* a phone gets the twin and readouts; the decision map is desk reading */ @media (min-width:521px) { #dgHow { aspect-ratio:auto; height:420px; } }
 .note { color:var(--dim); font-size:15px; margin:12px 0 0; max-width:44em; }
 .enter .tl-row, .enter .crow { animation:rise .5s cubic-bezier(.22,1,.36,1) both; animation-delay:calc(var(--i, 0) * 50ms); }
 @media (prefers-reduced-motion:reduce) { .enter .tl-row, .enter .crow { animation:none; } }
@@ -278,11 +300,16 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
   <header class="dx-head">
     <h1 id="mTitle"></h1>
     <p id="mSub"></p>
-    <div class="dx-bar"><p id="mMeta" class="dx-meta"></p><div class="dx-links"><button class="btn link" data-go="archive">Telemetry archive</button><button class="btn link" data-go="service:">Service record</button><button id="demoData" class="btn link">Show demo data</button><button id="export" class="btn link">Export CSV</button></div></div>
+    <div class="dx-bar"><p id="mMeta" class="dx-meta"></p><div class="dx-links"><button class="btn link" data-go="archive">Telemetry archive</button><button class="btn link" data-go="service:">Service record</button><button id="demoData" class="btn link">Show demo data</button><button id="export" class="btn link">Export CSV</button><button id="viewSwap" class="btn link">2100 view</button></div></div>
   </header>
+  <section id="twin" class="twin hidden" aria-label="Vehicle twin">
+    <div class="twin-stage"><div class="twin-fx" id="twinFx"></div><canvas></canvas><div id="twinSpots"></div><p class="twin-scale">Drawn to scale from the 2020 4Runner SR5. 109.8 in wheelbase.</p></div>
+    <div id="twinRead" class="twin-read"></div>
+  </section>
   <section class="dx-tl" aria-label="Systems timeline"><div id="tl"></div></section>
   <section class="dx-sec"><h2>Open cases</h2><div id="cases"></div></section>
   <section class="dx-sec"><h2>Repair plan</h2><div id="plan" class="plan"></div></section>
+  <section id="how" class="dx-sec hidden"><h2>How it decides</h2><p class="note">Each source feeds one condition model that judges every reading against this truck's normal for the same weather and driving. Select any part to open it.</p><div class="dg-wrap"><div id="dgHow"></div></div></section>
 </section>
 </main>
 
@@ -312,7 +339,7 @@ body { font-feature-settings:'tnum' 1,'ss01' 1; }
 <script>addEventListener('error', (e) => { const m = document.getElementById('bootMsg'); if (m) m.textContent = `The app could not start: ${e.message || 'a script failed to load'}. Reload the page.`; });</script>
 <script src="https://cdn.jsdelivr.net/npm/uplot@1.6.30/dist/uPlot.iife.min.js"></script>
 <!-- Versioned module URLs: bump v on each deploy so cached files can never mix across versions. -->
-<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=20261129u","./src/pids.js":"./src/pids.js?v=20261129u","./src/alerts.js":"./src/alerts.js?v=20261129u","./src/obd.js":"./src/obd.js?v=20261129u","./src/store.js":"./src/store.js?v=20261129u","./src/sync.js":"./src/sync.js?v=20261129u","./src/sim.js":"./src/sim.js?v=20261129u","./src/trip.js":"./src/trip.js?v=20261129u","./src/analysis.js":"./src/analysis.js?v=20261129u","./src/maintenance.js":"./src/maintenance.js?v=20261129u","./src/diagnose.js":"./src/diagnose.js?v=20261129u","./src/insights.js":"./src/insights.js?v=20261129u","./src/trends.js":"./src/trends.js?v=20261129u","./src/rules.js":"./src/rules.js?v=20261129u"}}</script>
+<script type="importmap">{"imports":{"./src/app.js":"./src/app.js?v=20261129v","./src/pids.js":"./src/pids.js?v=20261129v","./src/alerts.js":"./src/alerts.js?v=20261129v","./src/obd.js":"./src/obd.js?v=20261129v","./src/store.js":"./src/store.js?v=20261129v","./src/sync.js":"./src/sync.js?v=20261129v","./src/sim.js":"./src/sim.js?v=20261129v","./src/trip.js":"./src/trip.js?v=20261129v","./src/analysis.js":"./src/analysis.js?v=20261129v","./src/maintenance.js":"./src/maintenance.js?v=20261129v","./src/diagnose.js":"./src/diagnose.js?v=20261129v","./src/insights.js":"./src/insights.js?v=20261129v","./src/trends.js":"./src/trends.js?v=20261129v","./src/rules.js":"./src/rules.js?v=20261129v","./src/twin.js":"./src/twin.js?v=20261129v"}}</script>
 <script type="module">import './src/app.js';</script>
 </body>
 </html>

@@ -5,6 +5,7 @@ import { tripDebrief, typicalOf } from './insights.js';
 import { LIMITS } from './rules.js';
 import { KINDS, schedule, odometer, milesPerWeek, addServiceContext, statusLevel } from './maintenance.js';
 import { buildCases, repairPlan, systemStatus, SYSTEMS, STATUS } from './diagnose.js';
+import { mountTwin, SPOTS } from './twin.js';
 
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -50,7 +51,7 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
     odo = odometer(entries(), trips, svcLog.reading); mpw = milesPerWeek(entries(), trips); maint = schedule(entries(), odo, Date.now(), mpw);
     an = addServiceContext(analyze(trips), entries()); // always on the full history: the range only changes what is drawn
     cases = buildCases({ an, maint, entries: entries(), odo }); plan = repairPlan(cases, maint, odo);
-    render();
+    booted = true; render();
     if (!$('sheet').hidden && stack.length) show(stack.at(-1), false); // keep an open sheet current
   }
 
@@ -67,9 +68,53 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
     $('demoData').textContent = demo ? 'Hide demo data' : 'Show demo data';
     $('cases').innerHTML = cases.length ? cases.map(caseRow).join('')
       : `<p class="note">${an.ready || entries().length ? 'No open cases. When the data or the record points to a problem, it shows here with the likely repair and how soon.' : 'Cases appear from your service record right away, and from the driving data after 10 trips.'}</p>${trips.length ? '' : '<button class="btn link" data-act="demo">Show demo data</button>'}`;
+    if (c2100) renderTwin();
     $('plan').innerHTML = plan.length ? plan.map((v) => `<div class="visit"><h3>${esc(v.title)}</h3><p>${esc([v.sub, v.id === 'next' && v.weeks != null ? `in about ${Math.round(v.weeks)} weeks` : null].filter(Boolean).join(', '))}</p><ul class="jobs">${v.jobs.map((j) => `<li><button data-go="${esc(goOf(j.ref))}"><span class="pd"${j.severity === 'action' || j.severity === 'watch' ? ` data-sev="${j.severity}"` : ''}></span>${esc(j.label)}${j.meta ? `<small>${esc(j.meta)}</small>` : ''}</button></li>`).join('')}</ul></div>`).join('')
       : '<p class="note">Nothing scheduled yet. Add a service record with an odometer reading to plan visits.</p>';
   }
+
+  // ---------- 2100 view: the twin, its readouts, and the decision diagram ----------
+  const q = new URLSearchParams(location.search);
+  let c2100 = q.get('concept') === '2100' || (() => { try { return localStorage.getItem('monitor.c2100') === '1'; } catch { return false; } })();
+  let twin = null, dgHow = null, dgKey = '';
+  const SHORT = { trans: 'Fluid rise at highway', cooling: 'Warm-up', electrical: 'Battery at start', fuel: 'Economy (est.)', engine: 'Warm idle', chassis: '' };
+  function readout(s) {
+    const st = systemStatus(s, cases, maint, an), mod = s.metric && an.models[s.metric], m = M.find((x) => x.key === s.metric), r = mod?.rows.at(-1);
+    let v = '--', unit = '', k = 'No driving data yet';
+    if (r) { v = fmt(r.y, m.d); unit = m.unit; k = `${SHORT[s.id]}, ${+fmt(r.resid, m.d) > 0 ? '+' : +fmt(r.resid, m.d) < 0 ? '\u2212' : '\u00b1'}${fmt(Math.abs(r.resid), m.d)} ${m.unit} vs expected`; }
+    else { const nx = maint.filter((x) => s.kinds.includes(x.kind) && x.eta != null).sort((a, b) => a.eta - b.eta)[0];
+      if (nx) { v = nx.eta <= 0 ? 'Due' : String(Math.max(1, Math.round(nx.eta))); unit = nx.eta <= 0 ? '' : 'wk'; k = `Next: ${nx.label}`; } }
+    const top = st.cases[0]; // the status line names the work behind it, so Action on Engine reads as the oil change, not the idle
+    return { st, v, unit, k, word: (st.sev === 'nominal' ? 'Nominal' : STATUS[st.sev]) + (top ? `: ${top.repair}` : '') };
+  }
+  function renderTwin() {
+    const info = SYSTEMS.map((s) => ({ s, ...readout(s) }));
+    $('twinSpots').innerHTML = info.map(({ s, word }) => { const [x, y] = SPOTS[s.id];
+      return `<button class="spot${y > 200 ? ' below' : ''}" data-go="sys:${s.id}" data-sys="${s.id}" data-sev="${systemStatus(s, cases, maint, an).sev}" style="left:${(x / 8).toFixed(2)}%;top:${(y / 3.3).toFixed(2)}%" aria-label="${esc(s.label)}, ${esc(word)}"><i></i><span>${esc(s.label)}</span></button>`; }).join('');
+    $('twinRead').innerHTML = info.map(({ s, st, v, unit, k, word }) => `<button class="rd" data-go="sys:${s.id}" data-sys="${s.id}"><span class="rd-n">${esc(s.label)}</span><span class="rd-v">${esc(v)}${unit ? `<small>${esc(unit)}</small>` : ''}</span><span class="rd-k">${esc(k)}</span><span class="rd-s" data-sev="${st.sev}">${esc(word)}</span></button>`).join('');
+    if (!twin) twin = mountTwin($('twin'), document.querySelector('#drive .draw'));
+    twin.update(Object.fromEntries(info.map(({ s, st }) => [s.id, st.sev])));
+    // The diagram is rebuilt only when its numbers change; it is laid out by the kit at its real size.
+    const nVisits = plan.length, spec = { layout: 'bowtie', alt: 'Driving data, the service record, Toyota\'s schedule and trip conditions feed one condition model, which produces open cases, a repair plan and live alerts.',
+      sources: [{ id: 'src-trips', label: 'Driving data', icon: 'ui:activity', sub: `${trips.length} trips` }, { id: 'src-record', label: 'Service record', icon: 'ui:wrench', sub: `${entries().length} entries` },
+        { id: 'src-schedule', label: 'Toyota schedule', icon: 'ui:calendar', sub: `${maint.length} items` }, { id: 'src-cond', label: 'Conditions', icon: 'ui:thermometer', sub: 'Air, load, speed' }],
+      core: { id: 'core', label: 'Condition model', icon: 'ui:cpu', sub: an.ready ? `Baseline from ${an.n} trips` : `${trips.length} of 10 trips` },
+      targets: [{ id: 'out-cases', label: 'Open cases', icon: 'ui:list-checks', sub: `${cases.length} open` }, { id: 'out-plan', label: 'Repair plan', icon: 'ui:calendar', sub: `${nVisits} ${nVisits === 1 ? 'visit' : 'visits'}` },
+        { id: 'out-alerts', label: 'Live alerts', icon: 'ui:gauge', sub: 'On the Drive screen' }] };
+    const key = JSON.stringify(spec);
+    if (key !== dgKey) { dgKey = key; import('../assets/diagrams/diagram.js').then(({ default: dg }) => { dgHow?.destroy?.(); const el = $('dgHow'); el.innerHTML = ''; dgHow = dg.mount(el, spec, { iconBase: 'assets/icons/' }); }); }
+  }
+  const DGGO = { 'src-trips': 'archive', 'src-cond': 'archive', 'src-record': 'service:', 'src-schedule': 'service:', 'out-cases': 'cases' };
+  $('dgHow').addEventListener('click', (e) => { const id = e.target.closest('.dg-node')?.dataset.id;
+    if (DGGO[id]) go(DGGO[id]); else if (id === 'out-plan') $('plan').scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' }); else if (id === 'core') go('measure:' + (SYSTEMS.find((s) => s.metric && an.models[s.metric])?.metric ?? 'cruiseAtfDeltaF')); });
+  let fxOn = false, booted = false; // render() needs the timeline constants below; refresh() draws the first frame
+  function setView(on) {
+    c2100 = on; try { localStorage.setItem('monitor.c2100', on ? '1' : '0'); } catch { /* private window */ }
+    $('twin').classList.toggle('hidden', !on); $('how').classList.toggle('hidden', !on); $('viewSwap').textContent = on ? 'Classic view' : '2100 view';
+    if (on) { if (booted) render(); if (!fxOn) { fxOn = true; import('../assets/effects/fx.js').then(({ default: fx }) => fx.mount($('twinFx'), 'contour-lines', { seed: 4, params: { opacity: 0.2, tint: 0.35, speed: 0.01, calm: 0, edge: 0.8, levels: 20 } })).catch(() => {}); } }
+  }
+  $('viewSwap').onclick = () => setView(!c2100);
+  setView(c2100);
 
   const goOf = (ref) => (ref.type === 'case' ? `case:${ref.id}` : ref.type === 'measure' ? `measure:${ref.key}` : ref.type === 'trip' ? `trip:${ref.id}` : `service:${ref.kind ?? ''}`);
   const SEVWORD = { action: 'Action', watch: 'Watch', info: 'Note' };
