@@ -27,27 +27,43 @@ export function mountTwin(host, drawing) {
   const cv = host.querySelector('canvas'), ctx = cv.getContext('2d'), pts = sample(drawing);
   let sev = {}, raf = 0, seen = true, hot = null, W = 0, H = 0, dpr = 1;
 
-  function size() {
-    dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;
-    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); frame(performance.now());
-  }
-  function frame(t) {
-    const k = W / VB[0], scan = reduce ? -1 : ((t / 5200) % 1.25) * VB[0] * 1.1 - 40; // one sweep every 6.5 s
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-    for (let i = 0; i < pts.length; i += 3) {
-      const x = pts[i], y = pts[i + 1], w = pts[i + 2];
+  // Points sorted by x, so each frame finds the scan band by binary search instead of walking the whole cloud.
+  const ord = [...Array(pts.length / 3).keys()].sort((i, j) => pts[i * 3] - pts[j * 3]), xs = ord.map((i) => pts[i * 3]);
+  const base = document.createElement('canvas'), bctx = base.getContext('2d');
+  let alpha = new Float32Array(ord.length), tint = [];
+
+  // The cloud at rest (status glow and hover) is drawn once per change; frames only add the scan band on top.
+  function paintBase() {
+    base.width = cv.width; base.height = cv.height; const k = W / VB[0];
+    bctx.setTransform(dpr, 0, 0, dpr, 0, 0); bctx.clearRect(0, 0, W, H);
+    ord.forEach((i, n) => {
+      const x = pts[i * 3], y = pts[i * 3 + 1], w = pts[i * 3 + 2];
       let a = 0.2 + 0.42 * w, c = null;
       for (const [id, [sx, sy]] of Object.entries(SPOTS)) {
         const d = Math.hypot(x - sx, y - sy) * (id === 'chassis' ? 0.6 : 1); // the wheel is a big target
         if (d < 46 && COL[sev[id]]) { c = COL[sev[id]]; a = Math.max(a, 0.95 - d / 70); }
         if (id === hot && d < 60) a = Math.max(a, 1 - d / 80);
       }
-      const ds = Math.abs(x - scan); if (ds < 24) a = Math.min(1, a + (1 - ds / 24) * 0.6);
-      ctx.globalAlpha = a; ctx.fillStyle = c ?? '#f5f5f7';
-      const r = (w ? 1.1 : 0.8) * (k > 0.9 ? 1 : 0.85);
-      ctx.fillRect(x * k - r / 2, y * k - r / 2, r, r);
+      alpha[n] = a; tint[n] = c;
+      bctx.globalAlpha = a; bctx.fillStyle = c ?? '#f5f5f7'; const r = dot(w, k); bctx.fillRect(x * k - r / 2, y * k - r / 2, r, r);
+    });
+  }
+  const dot = (w, k) => (w ? 1.1 : 0.8) * (k > 0.9 ? 1 : 0.85);
+  const lower = (v) => { let lo = 0, hi = xs.length; while (lo < hi) { const m = (lo + hi) >> 1; if (xs[m] < v) lo = m + 1; else hi = m; } return lo; };
+  function size() {
+    dpr = Math.min(2, devicePixelRatio || 1); W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); paintBase(); frame(performance.now());
+  }
+  function frame(t) {
+    if (!W || !H) return; // hidden (Drive tab or Classic view): nothing to draw until the ResizeObserver sees a size
+    const k = W / VB[0], scan = reduce ? -1e3 : ((t / 5200) % 1.25) * VB[0] * 1.1 - 40; // one sweep every 6.5 s
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(base, 0, 0);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    for (let n = lower(scan - 24), end = lower(scan + 24); n < end; n++) {
+      const i = ord[n], x = pts[i * 3], y = pts[i * 3 + 1], w = pts[i * 3 + 2], ds = Math.abs(x - scan);
+      ctx.globalAlpha = Math.min(1, alpha[n] + (1 - ds / 24) * 0.6) - alpha[n]; // add only the lift; the base already holds the rest
+      ctx.fillStyle = tint[n] ?? '#f5f5f7'; const r = dot(w, k); ctx.fillRect(x * k - r / 2, y * k - r / 2, r, r);
     }
-    if (scan > 0 && scan < VB[0]) { ctx.globalAlpha = 0.18; ctx.fillStyle = '#2997ff'; ctx.fillRect(scan * k, 0, 1, H); }
     ctx.globalAlpha = 1;
   }
   const loop = (t) => { frame(t); raf = seen && !document.hidden && !reduce ? requestAnimationFrame(loop) : 0; };
@@ -57,8 +73,8 @@ export function mountTwin(host, drawing) {
   document.addEventListener('visibilitychange', wake);
 
   // Hovering a system anywhere in the twin (hotspot or readout) lights its region of the cloud.
-  host.addEventListener('pointerover', (e) => { const s = e.target.closest('[data-sys]')?.dataset.sys ?? null; if (s !== hot) { hot = s; host.querySelectorAll('[data-sys]').forEach((n) => n.classList.toggle('lit', n.dataset.sys === s)); if (reduce) frame(0); } });
-  host.addEventListener('pointerleave', () => { hot = null; host.querySelectorAll('.lit').forEach((n) => n.classList.remove('lit')); if (reduce) frame(0); });
+  host.addEventListener('pointerover', (e) => { const s = e.target.closest('[data-sys]')?.dataset.sys ?? null; if (s !== hot) { hot = s; host.querySelectorAll('[data-sys]').forEach((n) => n.classList.toggle('lit', n.dataset.sys === s)); paintBase(); frame(performance.now()); } });
+  host.addEventListener('pointerleave', () => { hot = null; host.querySelectorAll('.lit').forEach((n) => n.classList.remove('lit')); paintBase(); frame(performance.now()); });
 
-  return { update(next) { sev = next; frame(performance.now()); wake(); } };
+  return { update(next) { sev = next; if (W) paintBase(); frame(performance.now()); wake(); } };
 }

@@ -81,17 +81,17 @@ export function initTrends({ store, loadCfg, demoTrips, demoSamples, toggleDemo,
   function readout(s) {
     const st = systemStatus(s, cases, maint, an), mod = s.metric && an.models[s.metric], m = M.find((x) => x.key === s.metric), r = mod?.rows.at(-1);
     let v = '--', unit = '', k = 'No driving data yet';
-    if (r) { v = fmt(r.y, m.d); unit = m.unit; k = `${SHORT[s.id]}, ${+fmt(r.resid, m.d) > 0 ? '+' : +fmt(r.resid, m.d) < 0 ? '\u2212' : '\u00b1'}${fmt(Math.abs(r.resid), m.d)} ${m.unit} vs expected`; }
+    if (r) { v = fmt(r.y, m.d); unit = m.unit; k = `${SHORT[s.id]}, ${+fmt(r.resid, m.d) > 0 ? '+' : +fmt(r.resid, m.d) < 0 ? '\u2212' : '\u00b1'}${fmt(Math.abs(r.resid), m.d)}\u00a0${m.unit} vs expected`; }
     else { const nx = maint.filter((x) => s.kinds.includes(x.kind) && x.eta != null).sort((a, b) => a.eta - b.eta)[0];
       if (nx) { v = nx.eta <= 0 ? 'Due' : String(Math.max(1, Math.round(nx.eta))); unit = nx.eta <= 0 ? '' : 'wk'; k = `Next: ${nx.label}`; } }
     const top = st.cases[0]; // the status line names the work behind it, so Action on Engine reads as the oil change, not the idle
-    return { st, v, unit, k, word: (st.sev === 'nominal' ? 'Nominal' : STATUS[st.sev]) + (top ? `: ${top.repair}` : '') };
+    return { st, v, unit, k, word: st.sev === 'nominal' ? 'Nominal' : STATUS[st.sev], work: top?.repair ?? '' };
   }
   function renderTwin() {
     const info = SYSTEMS.map((s) => ({ s, ...readout(s) }));
-    $('twinSpots').innerHTML = info.map(({ s, word }) => { const [x, y] = SPOTS[s.id];
-      return `<button class="spot${y > 200 ? ' below' : ''}" data-go="sys:${s.id}" data-sys="${s.id}" data-sev="${systemStatus(s, cases, maint, an).sev}" style="left:${(x / 8).toFixed(2)}%;top:${(y / 3.3).toFixed(2)}%" aria-label="${esc(s.label)}, ${esc(word)}"><i></i><span>${esc(s.label)}</span></button>`; }).join('');
-    $('twinRead').innerHTML = info.map(({ s, st, v, unit, k, word }) => `<button class="rd" data-go="sys:${s.id}" data-sys="${s.id}"><span class="rd-n">${esc(s.label)}</span><span class="rd-v">${esc(v)}${unit ? `<small>${esc(unit)}</small>` : ''}</span><span class="rd-k">${esc(k)}</span><span class="rd-s" data-sev="${st.sev}">${esc(word)}</span></button>`).join('');
+    $('twinSpots').innerHTML = info.map(({ s, st, word, work }) => { const [x, y] = SPOTS[s.id];
+      return `<button class="spot${y > 200 ? ' below' : ''}" data-go="sys:${s.id}" data-sys="${s.id}" data-sev="${st.sev}" style="left:${(x / 8).toFixed(2)}%;top:${(y / 3.3).toFixed(2)}%" aria-label="${esc(s.label)}, ${esc(word)}${work ? `: ${esc(work)}` : ''}"><i></i><span>${esc(s.label)}</span></button>`; }).join('');
+    $('twinRead').innerHTML = info.map(({ s, st, v, unit, k, word, work }) => `<button class="rd" data-go="sys:${s.id}" data-sys="${s.id}"><span class="rd-n">${esc(s.label)}</span><span class="rd-v">${esc(v)}${unit ? `<small>${esc(unit)}</small>` : ''}</span><span class="rd-k">${esc(k)}</span><span class="rd-s" data-sev="${st.sev}"><b>${esc(word)}</b>${work ? ` ${esc(work)}` : ''}</span></button>`).join('');
     if (!twin) twin = mountTwin($('twin'), document.querySelector('#drive .draw'));
     twin.update(Object.fromEntries(info.map(({ s, st }) => [s.id, st.sev])));
     // The diagram is rebuilt only when its numbers change; it is laid out by the kit at its real size.

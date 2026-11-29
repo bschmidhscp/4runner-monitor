@@ -272,13 +272,13 @@ $('dlg').onclose = () => {
   guard(() => localStorage.setItem('monitor.github', JSON.stringify({ owner: $('owner').value.trim(), repo: '4runner-data', token: $('token').value.trim() })));
   uploadNow(); syncService().then(() => { showService(); trends.refresh(); });
 };
-function showTab(name) {
+function showTab(name, animate = true) {
   const swap = () => {
     $('drive').classList.toggle('hidden', name !== 'drive'); $('trends').classList.toggle('hidden', name !== 'trends');
     $('tabDrive').classList.toggle('on', name === 'drive'); $('tabTrends').classList.toggle('on', name === 'trends');
     if (name === 'trends') { trends.refresh(); $('trends').classList.add('enter'); setTimeout(() => $('trends').classList.remove('enter'), 1600); }
   };
-  if (!document.startViewTransition || REDUCE || document.visibilityState !== 'visible') return swap();
+  if (!animate || !document.startViewTransition || REDUCE || document.visibilityState !== 'visible') return swap(); // first paint lands on its screen, no cross-fade
   const vt = document.startViewTransition(swap);
   vt.ready.catch(() => {}); vt.finished.catch(() => {}); // an aborted transition (tab hidden mid-swap) is harmless; the swap still ran
 }
@@ -318,7 +318,7 @@ function demoService() {
   if (q.has('history')) fakeHistory(); // invented trips, labelled as demo data wherever they show
   for (const id of await store.orphanTripIds()) await closeTrip(store, id, []); // tab died mid-drive: summarize what was saved
   uploadNow(); showService(); syncService().then(showService);
-  if (!navigator.bluetooth && !DEMO) { showTab('trends'); $('connect').classList.add('hidden'); } // desktop: analysis first
-  if (q.get('view') === 'diagnostics') showTab('trends'); // deep link: bookmark Diagnostics on the Mac
+  if (!navigator.bluetooth && !DEMO) { showTab('trends', false); $('connect').classList.add('hidden'); } // desktop: analysis first
+  if (q.get('view') === 'diagnostics') showTab('trends', false); // deep link: bookmark Diagnostics on the Mac
   if (DEMO) demoDrive();
 })();

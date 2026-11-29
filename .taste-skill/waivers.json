@@ -73,5 +73,45 @@
     "check": "off-grid",
     "target": "span.win2",
     "reason": "on a phone the repair window bars are inert spans at their dates; snapping them would misstate timing"
+  },
+  {
+    "check": "container-edges",
+    "target": "div#twinFx",
+    "reason": "the contour field is a background layer behind the twin, masked and inert"
+  },
+  {
+    "check": "container-edges",
+    "target": "section#twin > div.twin-stage > canvas",
+    "reason": "the truck is drawn at its true 800:330 proportions, centered and capped so the readouts stay near the first screen"
+  },
+  {
+    "check": "container-edges",
+    "target": "div#twinSpots > button.spot:nth-of-type(2)",
+    "reason": "hotspots sit on the parts they name; the radiator is at the truck's front edge and its 44px tap area overhangs the line by 4px"
+  },
+  {
+    "check": "row-lines",
+    "target": "div#twinSpots > button.spot:nth-of-type(2)",
+    "reason": "same hotspot: placed at the radiator's real position"
+  },
+  {
+    "check": "visual-caption",
+    "target": "section#twin > div.twin-stage > p.twin-scale",
+    "reason": "a scale note on an engineering drawing, part of the measurement, not a caption"
+  },
+  {
+    "check": "visual-caption",
+    "target": "div.dg-nodes",
+    "reason": "node sublabels in the decision map carry live counts, not captions"
+  },
+  {
+    "check": "scroll-reveal",
+    "target": "div#dgHow",
+    "reason": "the diagram kit's own pulse loop, which starts on view and holds still under reduced motion"
+  },
+  {
+    "check": "off-grid",
+    "target": "span.rd-s",
+    "reason": "the status dot hangs before the word; the text column starts at the readout's left edge"
   }
 ]
