@@ -51,3 +51,7 @@ test('hypotheses carry the work to do and how soon', () => {
   assert.match(h.work, /transmission fluid/i);
   assert.ok(h.when === 'Now' || h.when === 'Soon');
 });
+test('idle and highway trim on the same bank is still one bank', () => {
+  assert.match(diagnose(['idleTrimB1', 'cruiseTrimB1'])[0].title, /bank 1/);
+  assert.match(diagnose(['idleTrimB1', 'cruiseTrimB2'])[0].title, /both banks/);
+});
