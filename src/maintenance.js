@@ -23,7 +23,7 @@ export const SCHEDULE = [
   { kind: 'atf', miles: 60000, months: 72, conditional: true, note: 'Toyota only calls for replacement at 60,000 miles if you tow or carry heavy loads.' },
 ];
 
-const last = (entries, kind) => entries.filter((e) => e.items?.includes(kind)).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
+export const last = (entries, kind) => entries.filter((e) => e.items?.includes(kind)).sort((a, b) => (a.date < b.date ? 1 : -1))[0];
 const addMonths = (iso, m) => { const d = new Date(iso + 'T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + m); return d; };
 
 // Best odometer guess: the latest dated reading (service, manual or from the truck), plus trip miles driven since.
