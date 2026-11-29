@@ -6,7 +6,7 @@ const val = (key, text) => POLL.find((p) => p.key === key).parse(parseReply(text
 
 test('parses coolant', () => {
   assert.deepEqual(parseReply('41 05 7B'), [0x7b]);
-  assert.equal(val('coolantF', '41 05 7B'), 253.4);
+  assert.equal(val('coolantF', '41 05 7B'), 181.4);
 });
 test('parses rpm', () => assert.equal(val('rpm', '41 0C 0B B8'), 750));
 test('parses voltage', () => assert.equal(val('volts', '41 42 37 B4'), 14.26));
